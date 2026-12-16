@@ -3,7 +3,7 @@
 
 // Address of the Pealim relay (a small server function). Empty means "not set up":
 // lookups then use the built-in verb tables and offer to open Pealim.
-const RELAY_URL = '';
+const RELAY_URL = 'https://waugtmxltrixiddfdkip.supabase.co/functions/v1/pealim';
 
 const PACK_KEY = 'hebrew-ulpan-pack-v1';
 const VSTATS_KEY = 'hebrew-verb-stats-v1';
@@ -598,13 +598,15 @@ function verbTableHtml(v) {
   </div>`;
 }
 const RELAY_SECTIONS = [
-  ['Present', ['AP-ms', 'AP-fs', 'AP-mp', 'AP-fp'], { 'AP-ms': 'ms', 'AP-fs': 'fs', 'AP-mp': 'mp', 'AP-fp': 'fp' }],
+  ['Present', ['AP-ms', 'AP-fs', 'AP-mp', 'AP-fp'], { 'AP-ms': 'הוא (ms)', 'AP-fs': 'היא (fs)', 'AP-mp': 'הם (mp)', 'AP-fp': 'הן (fp)' }],
   ['Past', ['PERF-1s', 'PERF-2ms', 'PERF-2fs', 'PERF-3ms', 'PERF-3fs', 'PERF-1p', 'PERF-2mp', 'PERF-2fp', 'PERF-3p'],
     { 'PERF-1s': 'אני', 'PERF-2ms': 'אתה', 'PERF-2fs': 'את', 'PERF-3ms': 'הוא', 'PERF-3fs': 'היא', 'PERF-1p': 'אנחנו', 'PERF-2mp': 'אתם', 'PERF-2fp': 'אתן', 'PERF-3p': 'הם/הן' }],
   ['Future', ['IMPF-1s', 'IMPF-2ms', 'IMPF-2fs', 'IMPF-3ms', 'IMPF-3fs', 'IMPF-1p', 'IMPF-2mp', 'IMPF-2fp', 'IMPF-3mp', 'IMPF-3fp'],
     { 'IMPF-1s': 'אני', 'IMPF-2ms': 'אתה', 'IMPF-2fs': 'את', 'IMPF-3ms': 'הוא', 'IMPF-3fs': 'היא', 'IMPF-1p': 'אנחנו', 'IMPF-2mp': 'אתם', 'IMPF-2fp': 'אתן', 'IMPF-3mp': 'הם', 'IMPF-3fp': 'הן' }],
   ['Imperative', ['IMP-2ms', 'IMP-2fs', 'IMP-2mp', 'IMP-2fp'], { 'IMP-2ms': 'אתה', 'IMP-2fs': 'את', 'IMP-2mp': 'אתם', 'IMP-2fp': 'אתן' }],
   ['Infinitive', ['INF-L'], { 'INF-L': 'ל־' }],
+  ['Forms', ['s', 'p', 'sc', 'pc'], { s: 'Singular', p: 'Plural', sc: 'Singular, construct', pc: 'Plural, construct' }],
+  ['Forms', ['ms-a', 'fs-a', 'mp-a', 'fp-a'], { 'ms-a': 'Masculine', 'fs-a': 'Feminine', 'mp-a': 'Masculine plural', 'fp-a': 'Feminine plural' }],
 ];
 function relayResultHtml(r) {
   const f = r.forms || {};
@@ -612,7 +614,7 @@ function relayResultHtml(r) {
   const sections = RELAY_SECTIONS.map(([title, ids, labels]) => {
     const rows = ids.filter((id) => f[id]);
     if (!rows.length) return '';
-    return `<div class="lk-sec">${title}</div><table class="ctable">${rows.map((id) => `<tr><td class="p">${escapeHtml(labels[id])}</td><td class="f" data-say="${escapeHtml(f[id].he)}">${escapeHtml(f[id].he)}${f[id].tr ? `<div class="tr" style="font-weight:400;font-size:12px;color:var(--muted);direction:ltr;text-align:right">${escapeHtml(f[id].tr)}</div>` : ''}</td><td class="tr">${escapeHtml(f[id].en || '')}</td></tr>`).join('')}</table>`;
+    return `<div class="lk-sec">${title}</div><table class="ctable">${rows.map((id) => `<tr><td class="p">${escapeHtml(labels[id])}</td><td class="f" data-say="${escapeHtml(f[id].he)}"><span class="pf-he">${escapeHtml(f[id].he)}</span><span class="pf-sub">${escapeHtml(f[id].tr || '')}${f[id].tr && f[id].en ? ' · ' : ''}${escapeHtml(f[id].en || '')}</span></td></tr>`).join('')}</table>`;
   }).join('');
   const other = Object.keys(f).filter((id) => !known.has(id));
   const otherHtml = other.length ? `<div class="lk-sec">Forms</div><table class="ctable">${other.map((id) => `<tr><td class="p">${escapeHtml(f[id].label || id)}</td><td class="f" data-say="${escapeHtml(f[id].he)}">${escapeHtml(f[id].he)}</td><td class="tr">${escapeHtml(f[id].en || '')}</td></tr>`).join('')}</table>` : '';
@@ -621,8 +623,33 @@ function relayResultHtml(r) {
     <div class="lk-meta">${escapeHtml(r.meaning || '')}</div>
     <div class="lk-meta">${escapeHtml(r.pos || '')}${r.root ? ' · root ' + escapeHtml(r.root) : ''}</div>
     ${sections}${otherHtml}
-    <div class="muted small" style="margin-top:10px">From Pealim</div>
+    <div class="btn-row2">
+      ${builtinFor(r) ? `<button class="btn ghost" data-drill="${escapeHtml(builtinFor(r).inf)}">Practise this verb</button>` : ''}
+      <button class="btn ghost" data-save-he="${escapeHtml(r.title || '')}" data-save-en="${escapeHtml(r.meaning || '')}">Save word</button>
+    </div>
+    <div class="muted small" style="margin-top:10px">From <a href="${escapeHtml(r.url || 'https://www.pealim.com')}" style="color:inherit">Pealim</a></div>
   </div>`;
+}
+// Pealim writes infinitives with vowel points and without the extra ו/י of everyday spelling
+// (לִכְתֹּב vs לכתוב), and different verbs can share letters (לספור / לספר). So a Pealim result is the
+// same as an app verb when the letters match with ו and י ignored AND the binyan matches.
+const PEALIM_BINYAN = { "PA'AL": 'paal', "PI'EL": 'piel', "HIF'IL": 'hifil', "NIF'AL": 'nifal', "HITPA'EL": 'hitpael' };
+function skeleton(s) { const n = normHe(s); return n.slice(0, 1) + n.slice(1).replace(/[וי]/g, ''); }
+function binyanOf(r) { const m = String(r.pos || '').toUpperCase().match(/PA'AL|PI'EL|HIF'IL|NIF'AL|HITPA'EL/); return m ? PEALIM_BINYAN[m[0]] : null; }
+function sameVerb(r, v) {
+  return !!(r && r.forms && r.forms['INF-L'] && v) && skeleton(r.forms['INF-L'].he) === skeleton(v.inf) && binyanOf(r) === v.binyan;
+}
+// The app's own verb matching a Pealim result, if any (so it can be drilled).
+function builtinFor(r) { return VERBS.find((v) => sameVerb(r, v)) || null; }
+function wireLookupButtons(root) {
+  root.querySelectorAll('[data-drill]').forEach((b) => b.onclick = () => {
+    drillFilter = { label: b.dataset.drill, inf: [b.dataset.drill] };
+    newDrillQuestion(); verbsTab = 'drill'; showView('verbs');
+  });
+  root.querySelectorAll('[data-save-he]').forEach((b) => b.onclick = async () => {
+    await toggleSaved(normHe(b.dataset.saveHe) ? b.dataset.saveHe.replace(/[\u0591-\u05C7]/g, '') : '', b.dataset.saveEn);
+    b.textContent = isSaved(b.dataset.saveHe.replace(/[\u0591-\u05C7]/g, '')) ? 'Saved ★' : 'Save word';
+  });
 }
 async function fetchRelay(term) {
   const key = normHe(term) || normEn(term);
@@ -658,7 +685,8 @@ async function openLookup(term, exact) {
   let chosen = [];
   if (exact) chosen = VERBS.filter((v) => v.inf === term);
   if (!chosen.length) {
-    const top = scored.filter((x) => x.s >= 90);
+    // Go straight to a verb only for an exact infinitive or conjugated form; roots give a list.
+    const top = scored.filter((x) => x.s >= 95);
     if (top.length === 1) chosen = [top[0].v];
   }
   const choices = chosen.length ? [] : scored.map((x) => x.v).slice(0, 15);
@@ -668,17 +696,39 @@ async function openLookup(term, exact) {
     .filter((c, i, a) => a.findIndex((x) => normHe(x.heb) === normHe(c.heb) && normEn(x.eng) === normEn(c.eng)) === i).slice(0, 6);
   const v = el('view-lookup');
   v.innerHTML = `<div class="sheet-top"><button class="back-btn" id="lkBack">‹ Back</button><span class="muted" style="flex:1;text-align:right">${escapeHtml(term)}</span></div>
-    ${chosen.map(verbTableHtml).join('')}
+    <div id="chosenBox">${chosen.map(verbTableHtml).join('')}</div>
+    <div id="otherBox"></div>
     ${choices.length ? `<div class="label">Choose a verb (${choices.length})</div><div class="panel" style="padding:4px 14px">${choices.map(verbRowHtml).join('')}</div>` : ''}
     ${mine.length ? `<div class="label">In your words</div><div class="panel" style="padding:4px 14px">${mine.map((c) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(c.heb)}</div><div class="wl-en">${escapeHtml(c.eng)} · ${escapeHtml(lessonLabel(c.lesson))}</div></div>${speakBtn(c.heb)}</div>`).join('')}</div>` : ''}
     <div id="relayBox">${RELAY_URL && !chosen.length ? '<div class="panel muted">Looking it up on Pealim…</div>' : ''}</div>
     <div class="btn-row2"><a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${escapeHtml(pealimUrl(chosen.length ? chosen[0].inf : term))}">Open on Pealim ↗</a></div>`;
   el('lkBack').onclick = () => showView(lookupReturn);
-  v.querySelectorAll('[data-drill]').forEach((b) => b.onclick = () => {
-    drillFilter = { label: b.dataset.drill, inf: [b.dataset.drill] };
-    newDrillQuestion(); verbsTab = 'drill'; showView('verbs');
-  });
-  if (chosen.length) return;
+  wireLookupButtons(v);
+  if (chosen.length) {
+    // Show the app's table straight away, then swap in Pealim's full one (future, vowels, English).
+    if (!RELAY_URL) return;
+    try {
+      const data = await fetchRelay(chosen[0].inf);
+      if (currentView !== 'lookup' || !el('chosenBox')) return;
+      const r = (data.results || []).find((x) => sameVerb(x, chosen[0]));
+      if (r) { el('chosenBox').innerHTML = relayResultHtml(r); wireLookupButtons(el('chosenBox')); }
+      // A typed form (not a verb picked from a list) can also be another word: list Pealim's other matches.
+      if (!exact && normHe(term) !== normHe(chosen[0].inf)) {
+        const more = ((await fetchRelay(term)).results || []).filter((x) => x.forms && Object.keys(x.forms).length && !sameVerb(x, chosen[0]));
+        if (more.length && currentView === 'lookup' && el('otherBox')) {
+          relayResults = more;
+          el('otherBox').innerHTML = `<div class="label">Other words on Pealim</div><div class="panel" style="padding:4px 14px">${more.map((x, i) => `<div class="verb-li" data-relay="${i}"><span class="vl-he">${escapeHtml(x.title || '')}</span><span class="vl-en">${escapeHtml(x.meaning || '')}<br><span class="small">${escapeHtml(x.pos || '')}</span></span><span class="caret">›</span></div>`).join('')}</div>`;
+          el('otherBox').querySelectorAll('[data-relay]').forEach((row) => row.onclick = () => {
+            el('chosenBox').innerHTML = relayResultHtml(relayResults[+row.dataset.relay]);
+            wireLookupButtons(el('chosenBox'));
+            el('otherBox').innerHTML = '';
+            window.scrollTo(0, 0);
+          });
+        }
+      }
+    } catch (e) { /* offline: the app's own table stays */ }
+    return;
+  }
   if (!RELAY_URL) {
     if (!choices.length && !mine.length) el('relayBox').innerHTML = `<div class="panel"><p class="muted" style="margin:0">Nothing in the app's verb list or your words matches "${escapeHtml(term)}". Open it on Pealim for the full table.</p></div>`;
     return;
@@ -689,12 +739,14 @@ async function openLookup(term, exact) {
     relayResults = (data.results || []).filter((r) => r && r.forms && Object.keys(r.forms).length);
     if (!relayResults.length) {
       el('relayBox').innerHTML = choices.length || mine.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Pealim found nothing for "${escapeHtml(term)}". Check the spelling, or try the infinitive (with ל).</p></div>`;
-    } else if (relayResults.length === 1) {
+    } else if (relayResults.length === 1 && !choices.length) {
       el('relayBox').innerHTML = relayResultHtml(relayResults[0]);
+      wireLookupButtons(el('relayBox'));
     } else {
-      el('relayBox').innerHTML = `<div class="label">On Pealim</div><div class="panel" style="padding:4px 14px">${relayResults.map((r, i) => `<div class="verb-li" data-relay="${i}"><span class="vl-he">${escapeHtml(r.title || '')}</span><span class="vl-en">${escapeHtml(r.meaning || '')}<br><span class="small">${escapeHtml(r.pos || '')}</span></span><span class="caret">›</span></div>`).join('')}</div>`;
+      el('relayBox').innerHTML = `<div class="label">${choices.length ? 'More on Pealim' : 'Choose a word'}</div><div class="panel" style="padding:4px 14px">${relayResults.map((r, i) => `<div class="verb-li" data-relay="${i}"><span class="vl-he">${escapeHtml(r.title || '')}</span><span class="vl-en">${escapeHtml(r.meaning || '')}<br><span class="small">${escapeHtml(r.pos || '')}</span></span><span class="caret">›</span></div>`).join('')}</div>`;
       el('relayBox').querySelectorAll('[data-relay]').forEach((row) => row.onclick = () => {
         el('relayBox').innerHTML = relayResultHtml(relayResults[+row.dataset.relay]);
+        wireLookupButtons(el('relayBox'));
         el('relayBox').scrollIntoView({ block: 'start' });
       });
     }

@@ -229,3 +229,7 @@ body.dark .history-badge { color: #0D1524; }
 .q-input::placeholder { font-family: var(--sans); font-size: 17px; color: var(--muted); opacity: 0.8; }
 .card .lesson-tag { background: none; }
 .pealim-search .ps-star { border: none; }
+
+/* Pealim forms: Hebrew large, pronunciation and English on one line beneath. */
+.ctable td.f .pf-he { display: block; font-size: 23px; line-height: 1.25; }
+.ctable td.f .pf-sub { display: block; direction: ltr; text-align: right; font-family: var(--sans); font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
