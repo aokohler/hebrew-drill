@@ -216,10 +216,28 @@ async function unlockPack(studyKey, quiet) {
   try { data = await decryptPack(encPack, studyKey); } catch (e) { return false; }
   if (!(await verifiedSave(PACK_KEY, JSON.stringify(data)))) { if (!quiet) toast('⚠️ Could not save the booklet on this phone. Try again.'); return false; }
   await saveJson(STUDY_KEY_KEY, studyKey.trim().toLowerCase());
+  carryKeyToHomeScreen(studyKey);
   pack = data;
   applyPack();
   if (!quiet) toast(`Unlocked ${data.title}`);
   return true;
+}
+// Keeps the key in this page's address and in the web-app manifest's start address, so that
+// "Add to Home Screen" saves an icon that opens the app already unlocked (iPhones give Home Screen
+// apps their own storage, separate from Safari's).
+async function carryKeyToHomeScreen(key) {
+  const k = String(key).trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(k)) return;
+  const here = location.origin + location.pathname;
+  if (!location.hash.includes('key=' + k)) window.history.replaceState(null, '', location.pathname + location.search + '#key=' + k);
+  try {
+    const base = await (await fetch('manifest.json', { cache: 'no-cache' })).json();
+    const abs = (u) => new URL(u, here).href;
+    const m = { ...base, start_url: here + '#key=' + k, scope: here, id: here,
+      icons: (base.icons || []).map((i) => ({ ...i, src: abs(i.src) })) };
+    const link = document.querySelector('link[rel=manifest]');
+    if (link) link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+  } catch (e) { /* offline: the address still carries the key */ }
 }
 async function loadBuiltInPack() {
   try {
@@ -227,10 +245,10 @@ async function loadBuiltInPack() {
     if (!res.ok) return;
     encPack = await res.json();
   } catch (e) { return; }
-  // A key in the link (…/#key=xxxx-xxxx-xxxx) unlocks it; the key is never sent to the server.
+  // A key in the link (…/#key=xxxx-xxxx-xxxx) unlocks it; the part after # is never sent to the server.
   const m = location.hash.match(/key=([a-z0-9-]+)/i);
-  if (m) { window.history.replaceState(null, '', location.pathname + location.search); }
   const savedKey = m ? m[1] : await loadJson(STUDY_KEY_KEY, null);
+  if (savedKey) carryKeyToHomeScreen(savedKey);
   const outdated = !pack || pack.id !== encPack.id || (pack.version || 0) < (encPack.version || 0) || (pack.made || '') < (encPack.made || '');
   if (savedKey && outdated) await unlockPack(savedKey, !m);
   if (currentView === 'ulpan') renderUlpan();
