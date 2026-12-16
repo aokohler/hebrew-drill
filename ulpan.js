@@ -11,6 +11,8 @@ const QUIZ_KEY = 'hebrew-quiz-scores-v1';
 const ACT_KEY = 'hebrew-activity-v1';
 const GOAL_KEY = 'hebrew-daily-goal-v1';
 const LOOKUP_CACHE_KEY = 'hebrew-lookup-cache-v1';
+const MY_VERBS_KEY = 'hebrew-my-verbs-v1';
+let myVerbs = []; // verbs added from Pealim, same shape as VERBS plus {custom: true, url}
 
 let pack = null;
 let verbStats = { binyan: {}, verb: {} };
@@ -487,7 +489,7 @@ function answerDrill(ok) {
   el('dNext').focus();
 }
 function verbRowHtml(v) {
-  return `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}" data-exact="1"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}<br><span class="small"><bdi>${VERB_BINYANIM[v.binyan]}</bdi> · <bdi>${escapeHtml(v.past.hu)}</bdi></span></span><span class="caret">›</span></div>`;
+  return `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}" data-exact="1"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}${v.custom ? ' <span class="mine-tag">Added</span>' : ''}<br><span class="small"><bdi>${VERB_BINYANIM[v.binyan]}</bdi> · <bdi>${escapeHtml(v.past.hu)}</bdi></span></span><span class="caret">›</span></div>`;
 }
 // The input is drawn once; only the results underneath change as you type.
 // (Redrawing the input itself on every keystroke breaks the Hebrew keyboard on iPhone.)
@@ -508,7 +510,7 @@ function renderVerbResults() {
       : `<p class="muted">No verbs in the app match "${escapeHtml(term)}".</p><button class="btn ghost wide" data-lookup="${escapeHtml(term)}" style="margin-bottom:12px">Look it up</button>`}</div>`;
     return;
   }
-  box.innerHTML = `<div class="panel" style="padding:4px 14px">${BINYAN_ORDER.map((b) => {
+  box.innerHTML = `<div class="panel" style="padding:4px 14px">${myVerbs.length ? `<div class="label">Added by you (${myVerbs.length})</div>` + myVerbs.map(verbRowHtml).join('') : `<p class="muted small" style="margin:12px 0 4px">Look up any verb in the search bar and tap Add to my verbs to drill it here.</p>`}${BINYAN_ORDER.map((b) => {
     const vs = VERBS.filter((v) => v.binyan === b);
     return `<div class="label">${VERB_BINYANIM[b]} (${vs.length})</div>` + vs.map(verbRowHtml).join('');
   }).join('')}</div>`;
@@ -587,6 +589,12 @@ function hideSuggestions() { clearTimeout(suggestTimer); el('suggestBox').hidden
 // ---------- lookup (search bar) ----------
 let lookupReturn = 'cards';
 function verbTableHtml(v) {
+  if (v.custom) return `<div class="panel"><div class="lk-head"><span class="lk-word">${escapeHtml(v.inf)}</span>${speakBtn(v.inf)}</div>
+    <div class="lk-meta">${escapeHtml(v.eng)} · <bdi>${VERB_BINYANIM[v.binyan] || ''}</bdi> · added by you</div>
+    <div class="lk-sec">Present</div><table class="ctable">${PRESENT_KEYS.map((k) => `<tr><td class="p">${PRESENT_HE[k]}</td><td class="f" data-say="${escapeHtml(v.present[k])}">${escapeHtml(v.present[k])}</td></tr>`).join('')}</table>
+    <div class="lk-sec">Past</div><table class="ctable">${PERSON_KEYS.map((k) => `<tr><td class="p">${PERSON_HE[k]}</td><td class="f" data-say="${escapeHtml(v.past[k])}">${escapeHtml(v.past[k])}</td></tr>`).join('')}</table>
+    <div class="btn-row2"><button class="btn ghost" data-drill="${escapeHtml(v.inf)}">Practise this verb</button></div>
+    <button class="btn ghost wide" style="margin-top:8px;color:var(--again);background:none" data-remove-verb="${escapeHtml(v.inf)}">Remove from my verbs</button></div>`;
   return `<div class="panel">
     <div class="lk-head"><span class="lk-word">${escapeHtml(v.inf)}</span>${speakBtn(v.inf)}</div>
     <div class="lk-meta">${escapeHtml(v.eng)} · <bdi>${VERB_BINYANIM[v.binyan]}</bdi> · ${bidi(VERB_GROUPS[v.group] || '')}</div>
@@ -608,6 +616,21 @@ const RELAY_SECTIONS = [
   ['Forms', ['s', 'p', 'sc', 'pc'], { s: 'Singular', p: 'Plural', sc: 'Singular, construct', pc: 'Plural, construct' }],
   ['Forms', ['ms-a', 'fs-a', 'mp-a', 'fp-a'], { 'ms-a': 'Masculine', 'fs-a': 'Feminine', 'mp-a': 'Masculine plural', 'fp-a': 'Feminine plural' }],
 ];
+// Under a Pealim verb: Practise (if it's in your verbs) or Add to my verbs; Remove for added ones; Save word.
+function verbActionsHtml(r) {
+  const mine = builtinFor(r);
+  const isVerb = !!(r.forms && r.forms['INF-L']);
+  const key = escapeHtml(JSON.stringify(relayResultsIndex(r)));
+  return `<div class="btn-row2">
+      ${mine ? `<button class="btn ghost" data-drill="${escapeHtml(mine.inf)}">Practise this verb</button>`
+        : isVerb ? `<button class="btn" data-add-verb="${key}">Add to my verbs</button>` : ''}
+      <button class="btn ghost" data-save-he="${escapeHtml(r.title || '')}" data-save-en="${escapeHtml(r.meaning || '')}">Save word</button>
+    </div>
+    ${mine && mine.custom ? `<button class="btn ghost wide" style="margin-top:8px;color:var(--again);background:none" data-remove-verb="${escapeHtml(mine.inf)}">Remove from my verbs</button>` : ''}`;
+}
+// Pealim results shown on screen, so a button can find the one it belongs to.
+const shownResults = [];
+function relayResultsIndex(r) { let i = shownResults.indexOf(r); if (i < 0) { shownResults.push(r); i = shownResults.length - 1; } return i; }
 function relayResultHtml(r) {
   const f = r.forms || {};
   const known = new Set(RELAY_SECTIONS.flatMap((s) => s[1]));
@@ -623,10 +646,7 @@ function relayResultHtml(r) {
     <div class="lk-meta">${escapeHtml(r.meaning || '')}</div>
     <div class="lk-meta">${escapeHtml(r.pos || '')}${r.root ? ' · root ' + escapeHtml(r.root) : ''}</div>
     ${sections}${otherHtml}
-    <div class="btn-row2">
-      ${builtinFor(r) ? `<button class="btn ghost" data-drill="${escapeHtml(builtinFor(r).inf)}">Practise this verb</button>` : ''}
-      <button class="btn ghost" data-save-he="${escapeHtml(r.title || '')}" data-save-en="${escapeHtml(r.meaning || '')}">Save word</button>
-    </div>
+    ${verbActionsHtml(r)}
     <div class="muted small" style="margin-top:10px">From <a href="${escapeHtml(r.url || 'https://www.pealim.com')}" style="color:inherit">Pealim</a></div>
   </div>`;
 }
@@ -641,7 +661,62 @@ function sameVerb(r, v) {
 }
 // The app's own verb matching a Pealim result, if any (so it can be drilled).
 function builtinFor(r) { return VERBS.find((v) => sameVerb(r, v)) || null; }
+
+// ---------- my verbs: verbs added from Pealim ----------
+const PAST_IDS = { ani: 'PERF-1s', ata: 'PERF-2ms', at: 'PERF-2fs', hu: 'PERF-3ms', hi: 'PERF-3fs', anachnu: 'PERF-1p', atem: 'PERF-2mp', aten: 'PERF-2fp', hem: 'PERF-3p' };
+const PRESENT_IDS = { ms: 'AP-ms', fs: 'AP-fs', mp: 'AP-mp', fp: 'AP-fp' };
+const plainOf = (f) => (f && (f.plain || f.he || '')).replace(/[\u0591-\u05C7]/g, '').replace(/[!?]/g, '').trim();
+// Builds a drillable verb from a Pealim result, or null if any present or past form is missing.
+function verbFromPealim(r) {
+  const f = r.forms || {};
+  if (!f['INF-L']) return null;
+  const past = {}, present = {};
+  for (const [k, id] of Object.entries(PAST_IDS)) { past[k] = plainOf(f[id]); if (!past[k]) return null; }
+  for (const [k, id] of Object.entries(PRESENT_IDS)) { present[k] = plainOf(f[id]); if (!present[k]) return null; }
+  const eng = (r.meaning || (f['INF-L'].en || '')).split(/,\s*/).slice(0, 2).join(', ');
+  return { inf: plainOf(f['INF-L']), eng, binyan: binyanOf(r) || 'paal', group: 'regular', present, past, custom: true, url: r.url || '' };
+}
+async function saveMyVerbs() { return verifiedSave(MY_VERBS_KEY, JSON.stringify(myVerbs)); }
+async function addMyVerb(r) {
+  const v = verbFromPealim(r);
+  if (!v) { toast('Pealim has no full present and past table for this word, so it can\'t be drilled.'); return null; }
+  if (VERBS.some((x) => sameVerb(r, x))) { toast(`${v.inf} is already in your verbs`); return null; }
+  myVerbs.push(v); VERBS.push(v);
+  if (!(await saveMyVerbs())) { myVerbs.pop(); VERBS.pop(); toast('⚠️ Could not save the verb on this device. Try again.'); return null; }
+  // Also add it as a flashcard, unless that word and meaning are already a card.
+  if (!findDuplicateCard(v.inf, v.eng)) {
+    customCards.push({ id: makeCustomId(), heb: v.inf, eng: v.eng, lesson: 0 });
+    await saveCustomCards();
+    rebuildCardPool();
+  }
+  toast(`Added ${v.inf} to your verbs and cards`);
+  return v;
+}
+async function removeMyVerb(inf) {
+  const i = myVerbs.findIndex((v) => v.inf === inf);
+  if (i < 0) return;
+  myVerbs.splice(i, 1);
+  const j = VERBS.findIndex((v) => v.custom && v.inf === inf);
+  if (j >= 0) VERBS.splice(j, 1);
+  await saveMyVerbs();
+  toast(`Removed ${inf} from your verbs. Its flashcard stays.`);
+}
 function wireLookupButtons(root) {
+  root.querySelectorAll('[data-add-verb]').forEach((b) => b.onclick = async () => {
+    const r = shownResults[+JSON.parse(b.dataset.addVerb)];
+    b.disabled = true;
+    const v = r && (await addMyVerb(r));
+    const box = b.closest('.panel');
+    if (v && box) { box.outerHTML = relayResultHtml(r); wireLookupButtons(el('view-lookup')); } else b.disabled = false;
+  });
+  root.querySelectorAll('[data-remove-verb]').forEach((b) => b.onclick = async () => {
+    if (!confirm(`Remove ${b.dataset.removeVerb} from your verbs? It leaves the drills and verb list. Its flashcard stays.`)) return;
+    await removeMyVerb(b.dataset.removeVerb);
+    const box = b.closest('.panel');
+    const r = shownResults.find((x) => x.forms && x.forms['INF-L'] && skeleton(x.forms['INF-L'].he) === skeleton(b.dataset.removeVerb));
+    if (box && r) { box.outerHTML = relayResultHtml(r); wireLookupButtons(el('view-lookup')); }
+    else openLookup(b.dataset.removeVerb);
+  });
   root.querySelectorAll('[data-drill]').forEach((b) => b.onclick = () => {
     drillFilter = { label: b.dataset.drill, inf: [b.dataset.drill] };
     newDrillQuestion(); verbsTab = 'drill'; showView('verbs');
@@ -898,7 +973,7 @@ function renderStats() {
 
 // ---------- backup hooks used by Export / Import ----------
 async function exportExtra() {
-  return { pack, verbStats, quizScores, activity, dailyGoal };
+  return { pack, verbStats, quizScores, activity, dailyGoal, myVerbs };
 }
 async function importExtra(x) {
   let ok = true;
@@ -907,6 +982,7 @@ async function importExtra(x) {
   if (x.quizScores) ok = (await verifiedSave(QUIZ_KEY, JSON.stringify(x.quizScores))) && ok;
   if (x.activity) ok = (await verifiedSave(ACT_KEY, JSON.stringify(x.activity))) && ok;
   if (x.dailyGoal) ok = (await verifiedSave(GOAL_KEY, JSON.stringify(x.dailyGoal))) && ok;
+  if (x.myVerbs) ok = (await verifiedSave(MY_VERBS_KEY, JSON.stringify(x.myVerbs))) && ok;
   return ok;
 }
 
@@ -919,6 +995,8 @@ async function importExtra(x) {
   activity = await loadJson(ACT_KEY, {});
   dailyGoal = await loadJson(GOAL_KEY, 30);
   lookupCache = await loadJson(LOOKUP_CACHE_KEY, {});
+  myVerbs = await loadJson(MY_VERBS_KEY, []);
+  myVerbs.forEach((v) => { if (!VERBS.some((x) => x.inf === v.inf && x.binyan === v.binyan)) VERBS.push(v); });
   updateStreakChip();
   if (pack) applyPack();
 })();
