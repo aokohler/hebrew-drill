@@ -1,0 +1,756 @@
+// Ulpan, verb drills, verb lookup, listening and progress.
+// Loaded after the main script and verbs.js; uses their globals (Storage, cards, el, escapeHtml...).
+
+// Address of the Pealim relay (a small server function). Empty means "not set up":
+// lookups then use the built-in verb tables and offer to open Pealim.
+const RELAY_URL = '';
+
+const PACK_KEY = 'hebrew-ulpan-pack-v1';
+const VSTATS_KEY = 'hebrew-verb-stats-v1';
+const QUIZ_KEY = 'hebrew-quiz-scores-v1';
+const ACT_KEY = 'hebrew-activity-v1';
+const GOAL_KEY = 'hebrew-daily-goal-v1';
+const LOOKUP_CACHE_KEY = 'hebrew-lookup-cache-v1';
+
+let pack = null;
+let verbStats = { binyan: {}, verb: {} };
+let quizScores = {};
+let activity = {};
+let dailyGoal = 30;
+let lookupCache = {};
+let currentView = 'cards';
+
+const PERSON_KEYS = ['ani', 'ata', 'at', 'hu', 'hi', 'anachnu', 'atem', 'aten', 'hem'];
+const PERSON_HE = { ani: 'אני', ata: 'אתה', at: 'את', hu: 'הוא', hi: 'היא', anachnu: 'אנחנו', atem: 'אתם', aten: 'אתן', hem: 'הם/הן' };
+const PRESENT_KEYS = ['ms', 'fs', 'mp', 'fp'];
+const PRESENT_HE = { ms: 'הוא (ms)', fs: 'היא (fs)', mp: 'הם (mp)', fp: 'הן (fp)' };
+const BINYAN_ORDER = ['paal', 'piel', 'hifil', 'nifal', 'hitpael'];
+
+// ---------- helpers ----------
+const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+function normHe(s) {
+  return String(s || '')
+    .replace(/[֑-ׇ]/g, '')
+    .replace(/[ךםןףץ]/g, (c) => FINALS[c])
+    .replace(/[.,!?;:"'״׳()\-–־/…]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function normEn(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function hasHebrew(s) { return /[֐-׿]/.test(s); }
+// Escapes text and isolates each Hebrew run, so Hebrew inside English sentences keeps its order.
+function bidi(s) {
+  return escapeHtml(s).replace(/[֐-׿](?:[֐-׿"'״׳\-־ ]*[֐-׿])?/g, (m) => `<bdi>${m}</bdi>`);
+}
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function dayKey(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+async function loadJson(key, fallback) {
+  try { const raw = await Storage.get(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
+}
+async function saveJson(key, value) { try { return await Storage.set(key, JSON.stringify(value)); } catch (e) { return false; } }
+
+function speak(text, rate) {
+  if (!('speechSynthesis' in window) || !text) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[֑-ׇ]/g, ''));
+    u.lang = 'he-IL';
+    if (typeof hebrewVoice !== 'undefined' && hebrewVoice) u.voice = hebrewVoice;
+    u.rate = rate || 0.95;
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* no speech on this device */ }
+}
+const speakBtn = (text) => `<button class="icon-btn" data-say="${escapeHtml(text)}" aria-label="Play">🔊</button>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-say]');
+  if (b) { e.stopPropagation(); speak(b.getAttribute('data-say')); }
+  const l = e.target.closest('[data-lookup]');
+  if (l) { e.preventDefault(); e.stopPropagation(); openLookup(l.getAttribute('data-lookup')); }
+});
+
+// ---------- activity, goal, streak ----------
+async function logActivity(kind, correct) {
+  const k = dayKey();
+  const d = activity[k] || { n: 0, ok: 0 };
+  d.n++; if (correct) d.ok++;
+  d[kind] = (d[kind] || 0) + 1;
+  activity[k] = d;
+  await saveJson(ACT_KEY, activity);
+}
+function streakDays() {
+  let n = 0;
+  const d = new Date();
+  if (!(activity[dayKey(d)] && activity[dayKey(d)].n)) d.setDate(d.getDate() - 1); // today not started yet
+  while (activity[dayKey(d)] && activity[dayKey(d)].n > 0) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+// ---------- tabs ----------
+function showView(name) {
+  currentView = name;
+  document.body.dataset.view = name;
+  document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + name; });
+  document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  if (name === 'ulpan') renderUlpan();
+  if (name === 'verbs') renderVerbs();
+  if (name === 'listen') renderListen();
+  if (name === 'stats') renderStats();
+  window.scrollTo(0, 0);
+}
+el('tabbar').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-view]');
+  if (b) showView(b.dataset.view);
+});
+
+// ---------- ulpan pack ----------
+function applyPack() {
+  packUnitLabels = {};
+  packCards = [];
+  if (pack) {
+    pack.units.forEach((u) => {
+      if (!u.words || !u.words.length) return;
+      packUnitLabels['U:' + u.id] = u.en;
+      u.words.forEach((w, i) => {
+        packCards.push({ id: `p:${pack.id}:${u.id}:${i}`, lesson: 'U:' + u.id, heb: w.he, eng: w.en });
+      });
+    });
+  }
+  rebuildCardPool();
+  if (!currentCard) showNextCard();
+}
+
+async function loadPackData(data) {
+  if (!data || data.format !== 'hebrew-ulpan-pack' || !Array.isArray(data.units)) {
+    alert('That is not an ulpan pack file.');
+    return false;
+  }
+  if (pack && pack.id !== data.id && !confirm(`Replace "${pack.title}" with "${data.title}"? Your study progress is kept.`)) return false;
+  const ok = await verifiedSave(PACK_KEY, JSON.stringify(data));
+  if (!ok) { alert('⚠️ The pack could not be saved on this device. Try again.'); return false; }
+  pack = data;
+  applyPack();
+  showView('ulpan');
+  toast(`Loaded ${data.title}: ${data.units.length} units`);
+  return true;
+}
+el('packInput').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { await loadPackData(JSON.parse(await f.text())); } catch (err) { alert('That file could not be read.'); }
+});
+
+let ulpanTab = 'grammar';
+function renderUlpan() {
+  const v = el('view-ulpan');
+  if (!pack) {
+    v.innerHTML = `<div class="panel">
+      <h3>Your ulpan course</h3>
+      <p class="muted">Load the study file for your booklet: grammar explanations, examples, quizzes, and every word from the booklet as flashcards. It stays on this phone only.</p>
+      <button class="btn wide" id="loadPackBtn">Load ulpan file</button>
+    </div>`;
+    el('loadPackBtn').onclick = () => el('packInput').click();
+    return;
+  }
+  const units = pack.units.filter((u) => u.kind === ulpanTab);
+  v.innerHTML = `
+    <div class="panel" style="padding:12px 16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="flex:1"><h3>${escapeHtml(pack.title)}</h3><div class="muted">Level ${escapeHtml(pack.level || '')} · ${pack.units.length} units</div></div>
+        <button class="btn ghost" id="replacePackBtn" style="min-height:36px;font-size:13px">Replace</button>
+      </div>
+    </div>
+    <div class="seg" id="ulpanSeg">
+      <button data-t="grammar" class="${ulpanTab === 'grammar' ? 'on' : ''}">Grammar</button>
+      <button data-t="topic" class="${ulpanTab === 'topic' ? 'on' : ''}">Topics &amp; words</button>
+    </div>
+    <div class="panel" style="padding:4px 14px">
+      ${units.map((u) => {
+        const s = quizScores[u.id];
+        const badge = s ? `<span class="badge ${s.best >= 80 ? 'good' : ''}">${s.best}%</span>` : '';
+        const meta = u.words && u.words.length ? `${u.words.length} words` : `p. ${u.pages[0]}`;
+        return `<div class="unit-row" data-unit="${escapeHtml(u.id)}">
+          <div class="u-text"><div class="u-en">${bidi(u.en)}</div>
+          <div class="u-he">${escapeHtml(u.he)} <span class="small">· ${meta}</span></div></div>
+          ${badge}<span class="caret">›</span></div>`;
+      }).join('')}
+    </div>`;
+  el('replacePackBtn').onclick = () => el('packInput').click();
+  el('ulpanSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { ulpanTab = b.dataset.t; renderUlpan(); } };
+  v.querySelectorAll('.unit-row').forEach((r) => r.onclick = () => openUnit(r.dataset.unit));
+}
+
+function unitVerbs(u) {
+  if (!u.verbs) return [];
+  if (u.verbs.inf) return u.verbs.inf.map((i) => VERBS.find((v) => v.inf === i)).filter(Boolean);
+  if (u.verbs.binyan) return VERBS.filter((v) => u.verbs.binyan.includes(v.binyan));
+  return [];
+}
+
+function openUnit(id) {
+  const u = pack.units.find((x) => x.id === id);
+  if (!u) return;
+  const s = el('unitSheet');
+  const vs = unitVerbs(u);
+  const quizCount = buildQuiz(u).length;
+  s.innerHTML = `<div class="sheet-inner">
+    <div class="sheet-top"><button class="back-btn" id="sheetBack">‹ Back</button></div>
+    <p class="unit-title-he">${escapeHtml(u.he)}</p>
+    <p class="unit-title-en">${bidi(u.en)} · booklet p. ${u.pages[0]}${u.pages[1] > u.pages[0] ? '–' + u.pages[1] : ''}</p>
+    ${quizCount ? `<button class="btn wide" id="startQuiz">Quiz: ${quizCount} questions</button>` : ''}
+    ${u.explain && u.explain.length ? `<div class="label">Explanation</div><div class="panel explain">${u.explain.map((p) => `<p>${bidi(p)}</p>`).join('')}</div>` : ''}
+    ${u.table ? `<div class="label">${escapeHtml(u.table.title)}</div><div class="panel" style="padding:6px 14px"><table class="ftable">${u.table.rows.map((r) => `<tr><td class="k">${escapeHtml(r[0])}</td><td class="v">${escapeHtml(r[1])}</td></tr>`).join('')}</table></div>` : ''}
+    ${vs.length ? `<div class="label">Verbs in this unit (${vs.length})</div><div class="panel" style="padding:4px 14px">
+        <button class="btn ghost wide" id="drillUnit" style="margin:8px 0">Drill these verbs</button>
+        ${vs.slice(0, 40).map((v) => `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}<br><span class="he">${escapeHtml(v.past.hu)} · ${escapeHtml(v.present.ms)}</span></span><span class="caret">›</span></div>`).join('')}
+      </div>` : ''}
+    ${u.phrases && u.phrases.length ? `<div class="label">Expressions</div><div class="panel" style="padding:4px 14px">${u.phrases.map((p) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(p[0])}</div><div class="wl-en">${escapeHtml(p[1])}</div></div>${speakBtn(p[0])}</div>`).join('')}</div>` : ''}
+    ${u.examples && u.examples.length ? `<div class="label">Examples</div><div class="panel" style="padding:4px 14px">${u.examples.map((x) => `<div class="ex"><div class="ex-text"><div class="ex-he">${escapeHtml(x[0])}</div><div class="ex-en">${escapeHtml(x[1])}</div></div>${speakBtn(x[0])}</div>`).join('')}</div>` : ''}
+    ${u.words && u.words.length ? `<div class="label">Words (${u.words.length})</div><div class="panel" style="padding:4px 14px">
+        <button class="btn ghost wide" id="studyWords" style="margin:8px 0">Study these as flashcards</button>
+        ${u.words.map((w) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(w.he)}</div><div class="wl-en">${escapeHtml(w.en)}${w.forms ? ' · ' + escapeHtml(w.forms) : ''}</div>${w.note ? `<div class="wl-note">${escapeHtml(w.note)}</div>` : ''}</div>${speakBtn(w.he)}<button class="icon-btn" data-lookup="${escapeHtml(w.he)}" aria-label="Look up">🔎</button></div>`).join('')}
+      </div>` : ''}
+  </div>`;
+  s.hidden = false;
+  s.scrollTop = 0;
+  el('sheetBack').onclick = closeSheet;
+  if (el('startQuiz')) el('startQuiz').onclick = () => startQuiz(u);
+  if (el('drillUnit')) el('drillUnit').onclick = () => { closeSheet(); drillFilter = { label: u.en, inf: vs.map((v) => v.inf), tense: u.verbs.tense || 'past' }; drill.tenses = [drillFilter.tense]; newDrillQuestion(); showView('verbs'); };
+  if (el('studyWords')) el('studyWords').onclick = () => {
+    closeSheet();
+    el('lessonFilter').value = 'U:' + u.id;
+    el('lessonFilter').dispatchEvent(new Event('change'));
+    showView('cards');
+  };
+}
+function closeSheet() { el('unitSheet').hidden = true; el('unitSheet').innerHTML = ''; if (currentView === 'ulpan') renderUlpan(); }
+
+// ---------- quizzes ----------
+const PREP_UNITS = ['al', 'be', 'etsel', 'el', 'mi', 'biglal', 'bein'];
+function tableQuestions(u, n) {
+  const base = u.he.split(' ')[0];
+  return shuffle(u.table.rows).slice(0, n).map((r) => {
+    const forms = r[1].split(' / ');
+    return { t: 'type', q: `${base} + ${r[0]} = ?`, a: forms[0], alt: forms.slice(1) };
+  });
+}
+function verbQuestion(v, tense) {
+  if (tense === 'present') {
+    const k = pick(PRESENT_KEYS);
+    return { t: 'type', q: `${v.inf} (${v.eng}) · present · ${PRESENT_HE[k]}`, a: v.present[k], verb: v };
+  }
+  const k = pick(PERSON_KEYS);
+  return { t: 'type', q: `${v.inf} (${v.eng}) · past · ${PERSON_HE[k]}`, a: v.past[k], alt: pielAlt(v, v.past[k]), verb: v };
+}
+// Pi'el past is often written without the י after the first letter (דברתי for דיברתי).
+function pielAlt(v, form) {
+  return v.binyan === 'piel' && form[1] === 'י' ? [form[0] + form.slice(2)] : [];
+}
+function buildQuiz(u) {
+  let qs = (u.quiz || []).slice();
+  if (u.table && !u.table.noquiz) qs = qs.concat(tableQuestions(u, 5));
+  const vs = unitVerbs(u);
+  if (vs.length) for (let i = 0; i < 6; i++) qs.push(verbQuestion(pick(vs), u.verbs.tense || 'past'));
+  if (u.auto === 'binyan-id') {
+    shuffle(VERBS).slice(0, 4).forEach((v) => qs.push({ t: 'mc', q: `Which binyan is ${v.inf} (${v.past.hu})?`, a: VERB_BINYANIM[v.binyan], o: BINYAN_ORDER.map((b) => VERB_BINYANIM[b]) }));
+  }
+  if (u.auto === 'prep-mix' && pack) {
+    PREP_UNITS.forEach((pid) => { const pu = pack.units.find((x) => x.id === pid); if (pu) qs = qs.concat(tableQuestions(pu, 2)); });
+  }
+  if (u.words && u.words.length >= 4) {
+    shuffle(u.words).slice(0, 6).forEach((w) => {
+      const wrong = shuffle(u.words.filter((x) => x.en !== w.en)).slice(0, 3).map((x) => x.en);
+      qs.push({ t: 'mc', q: `What does ${w.he} mean?`, a: w.en, o: shuffle([w.en, ...wrong]) });
+    });
+    shuffle(u.words).slice(0, 2).forEach((w) => qs.push({ t: 'type', q: `In Hebrew: ${w.en}`, a: w.he.split(' (')[0], alt: w.he.includes('-') ? w.he.split('-') : [] }));
+  }
+  return shuffle(qs).slice(0, 12);
+}
+
+function checkTyped(input, q) {
+  const n = normHe(input);
+  return [q.a, ...(q.alt || [])].some((a) => normHe(a) === n);
+}
+
+let quiz = null;
+function startQuiz(u) {
+  quiz = { u, qs: buildQuiz(u), i: 0, right: 0, answered: false };
+  renderQuizQ();
+}
+function renderQuizQ() {
+  const s = el('unitSheet');
+  const { u, qs, i } = quiz;
+  if (i >= qs.length) return renderQuizEnd();
+  const q = qs[i];
+  quiz.answered = false;
+  s.innerHTML = `<div class="sheet-inner">
+    <div class="sheet-top"><button class="back-btn" id="quizBack">‹ ${escapeHtml(u.en)}</button></div>
+    <div class="q-progress"><div style="width:${Math.round(i / qs.length * 100)}%"></div></div>
+    <div class="muted small" style="margin-bottom:6px">Question ${i + 1} of ${qs.length}</div>
+    <div class="q-text">${bidi(q.q)}</div>
+    ${q.t === 'mc'
+      ? `<div class="q-opts">${q.o.map((o) => `<button class="q-opt" data-o="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div>`
+      : `<form id="qForm" autocomplete="off"><input class="q-input" id="qIn" lang="he" dir="rtl" placeholder="Type in Hebrew" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn wide" style="margin-top:10px">Check</button></form>`}
+    <div id="qFb"></div>
+  </div>`;
+  el('quizBack').onclick = () => openUnit(u.id);
+  if (q.t === 'mc') {
+    s.querySelectorAll('.q-opt').forEach((b) => b.onclick = () => answerQuiz(b.dataset.o === q.a, b));
+  } else {
+    el('qForm').onsubmit = (e) => { e.preventDefault(); if (!quiz.answered) answerQuiz(checkTyped(el('qIn').value, q)); };
+    setTimeout(() => el('qIn') && el('qIn').focus(), 50);
+  }
+}
+function answerQuiz(ok, btn) {
+  if (quiz.answered) return;
+  quiz.answered = true;
+  const q = quiz.qs[quiz.i];
+  if (ok) quiz.right++;
+  logActivity('quiz', ok);
+  if (q.verb) recordVerb(q.verb, ok);
+  if (btn) {
+    el('unitSheet').querySelectorAll('.q-opt').forEach((b) => {
+      if (b.dataset.o === q.a) b.classList.add('right'); else if (b === btn) b.classList.add('wrong');
+      b.disabled = true;
+    });
+  }
+  const showAns = !ok || q.t === 'type';
+  el('qFb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}">
+      <div class="fb-title">${ok ? 'Correct' : 'Not quite'}</div>
+      ${showAns ? `<div class="fb-ans">${escapeHtml(q.a)} ${hasHebrew(q.a) ? speakBtn(q.a) : ''}</div>` : ''}
+    </div>
+    <button class="btn wide" id="qNext" style="margin-top:12px">${quiz.i + 1 < quiz.qs.length ? 'Next' : 'See score'}</button>`;
+  el('qNext').onclick = () => { quiz.i++; renderQuizQ(); };
+  el('qNext').focus();
+}
+async function renderQuizEnd() {
+  const { u, qs, right } = quiz;
+  const pct = Math.round(right / qs.length * 100);
+  const prev = quizScores[u.id];
+  quizScores[u.id] = { best: Math.max(pct, prev ? prev.best : 0), last: pct, ts: Date.now() };
+  await saveJson(QUIZ_KEY, quizScores);
+  el('unitSheet').innerHTML = `<div class="sheet-inner">
+    <div class="sheet-top"><button class="back-btn" id="quizBack">‹ ${escapeHtml(u.en)}</button></div>
+    <div class="panel" style="text-align:center">
+      <div class="score-big">${pct}%</div>
+      <p class="muted">${right} of ${qs.length} right${prev ? ` · best ${quizScores[u.id].best}%` : ''}</p>
+      <div class="btn-row2"><button class="btn ghost" id="qDone">Done</button><button class="btn" id="qAgain">Try again</button></div>
+    </div></div>`;
+  el('quizBack').onclick = () => openUnit(u.id);
+  el('qDone').onclick = () => openUnit(u.id);
+  el('qAgain').onclick = () => startQuiz(u);
+}
+
+// ---------- verbs: drill and tables ----------
+let verbsTab = 'drill';
+let drill = { binyanim: BINYAN_ORDER.slice(), tenses: ['past'], mode: 'type', q: null, answered: false };
+let drillFilter = null; // {label, inf: [...]} when started from a unit
+let verbSearch = '';
+
+function recordVerb(v, ok) {
+  const b = verbStats.binyan[v.binyan] || { r: 0, w: 0 };
+  ok ? b.r++ : b.w++;
+  verbStats.binyan[v.binyan] = b;
+  const s = verbStats.verb[v.inf] || { r: 0, w: 0 };
+  ok ? s.r++ : s.w++;
+  verbStats.verb[v.inf] = s;
+  saveJson(VSTATS_KEY, verbStats);
+}
+function drillPool() {
+  let pool = drillFilter ? VERBS.filter((v) => drillFilter.inf.includes(v.inf)) : VERBS.filter((v) => drill.binyanim.includes(v.binyan));
+  return pool.length ? pool : VERBS;
+}
+function newDrillQuestion() {
+  const v = pick(drillPool());
+  const tense = pick(drill.tenses);
+  const key = tense === 'present' ? pick(PRESENT_KEYS) : pick(PERSON_KEYS);
+  const answer = tense === 'present' ? v.present[key] : v.past[key];
+  const all = Array.from(new Set([...Object.values(v.past), ...Object.values(v.present)])).filter((f) => f !== answer);
+  drill.q = { v, tense, key, answer, alt: tense === 'past' ? pielAlt(v, answer) : [], options: shuffle([answer, ...shuffle(all).slice(0, 3)]) };
+  drill.answered = false;
+}
+function renderVerbs() {
+  const v = el('view-verbs');
+  v.innerHTML = `<div class="seg" id="verbSeg">
+      <button data-t="drill" class="${verbsTab === 'drill' ? 'on' : ''}">Drill</button>
+      <button data-t="tables" class="${verbsTab === 'tables' ? 'on' : ''}">All verbs</button>
+    </div><div id="verbBody"></div>`;
+  el('verbSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { verbsTab = b.dataset.t; renderVerbs(); } };
+  verbsTab === 'drill' ? renderDrill() : renderVerbList();
+}
+function renderDrill() {
+  if (!drill.q) newDrillQuestion();
+  const q = drill.q;
+  const who = q.tense === 'present' ? PRESENT_HE[q.key] : PERSON_HE[q.key];
+  el('verbBody').innerHTML = `
+    ${drillFilter
+      ? `<div class="chips"><button class="chip on" id="clearFilter">${escapeHtml(drillFilter.label)} ✕</button></div>`
+      : `<div class="chips" id="binChips">${BINYAN_ORDER.map((b) => `<button class="chip ${drill.binyanim.includes(b) ? 'on' : ''}" data-b="${b}">${VERB_BINYANIM[b]}</button>`).join('')}</div>`}
+    <div class="chips" id="tenseChips">
+      <button class="chip ${drill.tenses.includes('present') ? 'on' : ''}" data-t="present">Present</button>
+      <button class="chip ${drill.tenses.includes('past') ? 'on' : ''}" data-t="past">Past</button>
+      <span style="flex:1"></span>
+      <button class="chip ${drill.mode === 'type' ? 'on' : ''}" data-m="type">Type</button>
+      <button class="chip ${drill.mode === 'choose' ? 'on' : ''}" data-m="choose">Choose</button>
+    </div>
+    <div class="panel drill-card">
+      <div class="drill-inf">${escapeHtml(q.v.inf)}</div>
+      <div class="drill-eng">${escapeHtml(q.v.eng)} · <bdi>${VERB_BINYANIM[q.v.binyan]}</bdi></div>
+      <div class="drill-who"><span class="pill">${q.tense === 'present' ? 'Present' : 'Past'}</span><span class="pill he">${escapeHtml(who)}</span></div>
+      ${drill.mode === 'type'
+        ? `<form id="dForm" autocomplete="off"><input class="q-input" id="dIn" lang="he" dir="rtl" placeholder="Type the form" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn wide" style="margin-top:10px">Check</button></form>`
+        : `<div class="q-opts">${q.options.map((o) => `<button class="q-opt" data-o="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div>`}
+      <div id="dFb"></div>
+    </div>`;
+  if (el('clearFilter')) el('clearFilter').onclick = () => { drillFilter = null; newDrillQuestion(); renderDrill(); };
+  if (el('binChips')) el('binChips').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const k = b.dataset.b;
+    drill.binyanim = drill.binyanim.includes(k) ? drill.binyanim.filter((x) => x !== k) : [...drill.binyanim, k];
+    if (!drill.binyanim.length) drill.binyanim = [k];
+    newDrillQuestion(); renderDrill();
+  };
+  el('tenseChips').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.t) {
+      const t = b.dataset.t;
+      drill.tenses = drill.tenses.includes(t) ? drill.tenses.filter((x) => x !== t) : [...drill.tenses, t];
+      if (!drill.tenses.length) drill.tenses = [t];
+    }
+    if (b.dataset.m) drill.mode = b.dataset.m;
+    newDrillQuestion(); renderDrill();
+  };
+  if (drill.mode === 'type') {
+    el('dForm').onsubmit = (e) => {
+      e.preventDefault();
+      if (drill.answered) { newDrillQuestion(); renderDrill(); return; }
+      const ok = [q.answer, ...q.alt].some((a) => normHe(a) === normHe(el('dIn').value));
+      answerDrill(ok);
+    };
+    setTimeout(() => el('dIn') && el('dIn').focus(), 50);
+  } else {
+    el('verbBody').querySelectorAll('.q-opt').forEach((b) => b.onclick = () => {
+      if (drill.answered) return;
+      el('verbBody').querySelectorAll('.q-opt').forEach((x) => {
+        if (x.dataset.o === q.answer) x.classList.add('right'); else if (x === b) x.classList.add('wrong');
+        x.disabled = true;
+      });
+      answerDrill(b.dataset.o === q.answer);
+    });
+  }
+}
+function answerDrill(ok) {
+  drill.answered = true;
+  const q = drill.q;
+  recordVerb(q.v, ok);
+  logActivity('verbs', ok);
+  el('dFb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}" style="text-align:left">
+      <div class="fb-title">${ok ? 'Correct' : 'Not quite'}</div>
+      <div class="fb-ans">${escapeHtml(q.answer)} ${speakBtn(q.answer)}</div>
+    </div>
+    <div class="btn-row2"><button class="btn ghost" data-lookup="${escapeHtml(q.v.inf)}">Full table</button><button class="btn" id="dNext">Next</button></div>`;
+  el('dNext').onclick = () => { newDrillQuestion(); renderDrill(); };
+  el('dNext').focus();
+}
+function renderVerbList() {
+  const term = verbSearch.trim();
+  const list = term ? findVerbs(term) : VERBS;
+  el('verbBody').innerHTML = `<input class="search-in" id="verbFilter" placeholder="Filter: Hebrew or English" value="${escapeHtml(verbSearch)}">
+    <div class="panel" style="padding:4px 14px">
+      ${BINYAN_ORDER.map((b) => {
+        const vs = list.filter((v) => v.binyan === b);
+        if (!vs.length) return '';
+        return `<div class="label">${VERB_BINYANIM[b]} (${vs.length})</div>` + vs.map((v) => `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}</span><span class="caret">›</span></div>`).join('');
+      }).join('') || '<p class="muted">No verbs match. Try the search bar at the top to look it up on Pealim.</p>'}
+    </div>`;
+  const f = el('verbFilter');
+  f.oninput = () => { verbSearch = f.value; renderVerbList(); const g = el('verbFilter'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); };
+}
+
+// Finds built-in verbs by infinitive, any conjugated form, or English meaning.
+function findVerbs(term) {
+  const t = normHe(term);
+  if (hasHebrew(term)) {
+    // Any form of the verb (infinitive, past, present), with or without the ל of the infinitive.
+    return VERBS.filter((v) => {
+      const forms = [v.inf, ...Object.values(v.past), ...Object.values(v.present)].map(normHe);
+      return forms.includes(t) || normHe(v.inf) === 'ל' + t;
+    });
+  }
+  const e = normEn(term).replace(/^to /, '');
+  if (!e) return [];
+  return VERBS.filter((v) => normEn(v.eng).split(/ ?, ?|\(|\)/).some((part) => part.replace(/^to /, '').trim().startsWith(e)) || normEn(v.eng).includes(' ' + e));
+}
+
+// ---------- lookup (search bar) ----------
+let lookupReturn = 'cards';
+function verbTableHtml(v) {
+  return `<div class="panel">
+    <div class="lk-head"><span class="lk-word">${escapeHtml(v.inf)}</span>${speakBtn(v.inf)}</div>
+    <div class="lk-meta">${escapeHtml(v.eng)} · <bdi>${VERB_BINYANIM[v.binyan]}</bdi> · ${bidi(VERB_GROUPS[v.group] || '')}</div>
+    <div class="lk-sec">Present</div>
+    <table class="ctable">${PRESENT_KEYS.map((k) => `<tr><td class="p">${PRESENT_HE[k]}</td><td class="f" data-say="${escapeHtml(v.present[k])}">${escapeHtml(v.present[k])}</td></tr>`).join('')}</table>
+    <div class="lk-sec">Past</div>
+    <table class="ctable">${PERSON_KEYS.map((k) => `<tr><td class="p">${PERSON_HE[k]}</td><td class="f" data-say="${escapeHtml(v.past[k])}">${escapeHtml(v.past[k])}</td></tr>`).join('')}</table>
+    <div class="btn-row2"><button class="btn ghost" data-drill="${escapeHtml(v.inf)}">Practise this verb</button></div>
+  </div>`;
+}
+const RELAY_SECTIONS = [
+  ['Present', ['AP-ms', 'AP-fs', 'AP-mp', 'AP-fp'], { 'AP-ms': 'ms', 'AP-fs': 'fs', 'AP-mp': 'mp', 'AP-fp': 'fp' }],
+  ['Past', ['PERF-1s', 'PERF-2ms', 'PERF-2fs', 'PERF-3ms', 'PERF-3fs', 'PERF-1p', 'PERF-2mp', 'PERF-2fp', 'PERF-3p'],
+    { 'PERF-1s': 'אני', 'PERF-2ms': 'אתה', 'PERF-2fs': 'את', 'PERF-3ms': 'הוא', 'PERF-3fs': 'היא', 'PERF-1p': 'אנחנו', 'PERF-2mp': 'אתם', 'PERF-2fp': 'אתן', 'PERF-3p': 'הם/הן' }],
+  ['Future', ['IMPF-1s', 'IMPF-2ms', 'IMPF-2fs', 'IMPF-3ms', 'IMPF-3fs', 'IMPF-1p', 'IMPF-2mp', 'IMPF-2fp', 'IMPF-3mp', 'IMPF-3fp'],
+    { 'IMPF-1s': 'אני', 'IMPF-2ms': 'אתה', 'IMPF-2fs': 'את', 'IMPF-3ms': 'הוא', 'IMPF-3fs': 'היא', 'IMPF-1p': 'אנחנו', 'IMPF-2mp': 'אתם', 'IMPF-2fp': 'אתן', 'IMPF-3mp': 'הם', 'IMPF-3fp': 'הן' }],
+  ['Imperative', ['IMP-2ms', 'IMP-2fs', 'IMP-2mp', 'IMP-2fp'], { 'IMP-2ms': 'אתה', 'IMP-2fs': 'את', 'IMP-2mp': 'אתם', 'IMP-2fp': 'אתן' }],
+  ['Infinitive', ['INF-L'], { 'INF-L': 'ל־' }],
+];
+function relayResultHtml(r) {
+  const f = r.forms || {};
+  const known = new Set(RELAY_SECTIONS.flatMap((s) => s[1]));
+  const sections = RELAY_SECTIONS.map(([title, ids, labels]) => {
+    const rows = ids.filter((id) => f[id]);
+    if (!rows.length) return '';
+    return `<div class="lk-sec">${title}</div><table class="ctable">${rows.map((id) => `<tr><td class="p">${escapeHtml(labels[id])}</td><td class="f" data-say="${escapeHtml(f[id].he)}">${escapeHtml(f[id].he)}${f[id].tr ? `<div class="tr" style="font-weight:400;font-size:12px;color:var(--muted);direction:ltr;text-align:right">${escapeHtml(f[id].tr)}</div>` : ''}</td><td class="tr">${escapeHtml(f[id].en || '')}</td></tr>`).join('')}</table>`;
+  }).join('');
+  const other = Object.keys(f).filter((id) => !known.has(id));
+  const otherHtml = other.length ? `<div class="lk-sec">Forms</div><table class="ctable">${other.map((id) => `<tr><td class="p">${escapeHtml(f[id].label || id)}</td><td class="f" data-say="${escapeHtml(f[id].he)}">${escapeHtml(f[id].he)}</td><td class="tr">${escapeHtml(f[id].en || '')}</td></tr>`).join('')}</table>` : '';
+  return `<div class="panel">
+    <div class="lk-head"><span class="lk-word">${escapeHtml(r.title || '')}</span>${speakBtn(r.title || '')}</div>
+    <div class="lk-meta">${escapeHtml(r.meaning || '')}</div>
+    <div class="lk-meta">${escapeHtml(r.pos || '')}${r.root ? ' · root ' + escapeHtml(r.root) : ''}</div>
+    ${sections}${otherHtml}
+    <div class="muted small" style="margin-top:10px">From Pealim</div>
+  </div>`;
+}
+async function fetchRelay(term) {
+  const key = normHe(term) || normEn(term);
+  if (lookupCache[key]) return lookupCache[key];
+  const res = await fetch(RELAY_URL + '?q=' + encodeURIComponent(term));
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  if (data && data.results) {
+    lookupCache[key] = data;
+    const keys = Object.keys(lookupCache);
+    if (keys.length > 150) delete lookupCache[keys[0]];
+    saveJson(LOOKUP_CACHE_KEY, lookupCache);
+  }
+  return data;
+}
+async function openLookup(term) {
+  term = String(term || '').trim();
+  if (!term) return;
+  el('unitSheet').hidden = true;
+  if (currentView !== 'lookup') lookupReturn = currentView;
+  currentView = 'lookup';
+  document.body.dataset.view = 'lookup';
+  document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-lookup'; });
+  document.querySelectorAll('#tabbar button').forEach((b) => b.classList.remove('active'));
+  window.scrollTo(0, 0);
+  const builtIn = findVerbs(term).slice(0, 3);
+  // Matching words from your own cards and the ulpan pack.
+  const nt = normHe(term), ne = normEn(term);
+  const mine = cards.filter((c) => (hasHebrew(term) ? normHe(c.heb).split(' ').includes(nt) || normHe(c.heb) === nt : normEn(c.eng).split(' ').includes(ne)))
+    .filter((c, i, a) => a.findIndex((x) => normHe(x.heb) === normHe(c.heb) && normEn(x.eng) === normEn(c.eng)) === i).slice(0, 6);
+  const v = el('view-lookup');
+  v.innerHTML = `<div class="sheet-top"><button class="back-btn" id="lkBack">‹ Back</button><span class="muted" style="flex:1;text-align:right">${escapeHtml(term)}</span></div>
+    ${builtIn.map(verbTableHtml).join('')}
+    ${mine.length ? `<div class="label">In your words</div><div class="panel" style="padding:4px 14px">${mine.map((c) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(c.heb)}</div><div class="wl-en">${escapeHtml(c.eng)} · ${escapeHtml(lessonLabel(c.lesson))}</div></div>${speakBtn(c.heb)}</div>`).join('')}</div>` : ''}
+    <div id="relayBox">${RELAY_URL ? '<div class="panel muted">Looking it up on Pealim…</div>' : ''}</div>
+    <div class="btn-row2"><a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${escapeHtml(pealimUrl(term))}">Open on Pealim ↗</a></div>`;
+  el('lkBack').onclick = () => showView(lookupReturn);
+  v.querySelectorAll('[data-drill]').forEach((b) => b.onclick = () => {
+    drillFilter = { label: b.dataset.drill, inf: [b.dataset.drill] };
+    newDrillQuestion(); verbsTab = 'drill'; showView('verbs');
+  });
+  if (!RELAY_URL) {
+    if (!builtIn.length && !mine.length) el('relayBox').innerHTML = `<div class="panel"><p class="muted" style="margin:0">That's not in the app's built-in verb list or your words. Open it on Pealim for the full table.</p></div>`;
+    return;
+  }
+  try {
+    const data = await fetchRelay(term);
+    if (currentView !== 'lookup') return;
+    const results = (data.results || []).filter((r) => !builtIn.length || !builtIn.some((b) => normHe(b.inf) === normHe(r.forms && r.forms['INF-L'] ? r.forms['INF-L'].he : '')));
+    el('relayBox').innerHTML = results.length ? results.slice(0, 3).map(relayResultHtml).join('')
+      : (builtIn.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Pealim found nothing for "${escapeHtml(term)}". Check the spelling, or try the infinitive (with ל).</p></div>`);
+  } catch (e) {
+    el('relayBox').innerHTML = builtIn.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Couldn't reach Pealim just now (no connection?). Use the button below to open it directly.</p></div>`;
+  }
+}
+
+// ---------- listening ----------
+let listenMode = 'choose';
+let listenSource = 'ulpan';
+let lq = null;
+function listenPool() {
+  let pool = [];
+  if (listenSource === 'ulpan' && pack) {
+    pack.units.forEach((u) => {
+      (u.examples || []).forEach((x) => pool.push({ he: x[0], en: x[1] }));
+      (u.phrases || []).forEach((p) => pool.push({ he: p[0], en: p[1] }));
+    });
+  }
+  if (listenSource === 'words' && pack) {
+    pack.units.forEach((u) => (u.words || []).forEach((w) => pool.push({ he: w.he.split(' (')[0], en: w.en })));
+  }
+  if (listenSource === 'mine' || !pool.length) {
+    pool = pool.concat(cards.filter((c) => c.heb.length <= 30 && !String(c.lesson).startsWith('U:')).map((c) => ({ he: c.heb, en: c.eng })));
+  }
+  return pool;
+}
+function newListenQ() {
+  const pool = listenPool();
+  const item = pick(pool);
+  const wrong = shuffle(pool.filter((p) => p.en !== item.en)).slice(0, 3).map((p) => p.en);
+  lq = { item, options: shuffle([item.en, ...wrong]), answered: false };
+}
+function renderListen() {
+  if (!lq) newListenQ();
+  const v = el('view-listen');
+  const rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  v.innerHTML = `<div class="seg" id="lsSeg">
+      <button data-m="choose" class="${listenMode === 'choose' ? 'on' : ''}">Listen</button>
+      <button data-m="dictation" class="${listenMode === 'dictation' ? 'on' : ''}">Dictation</button>
+      <button data-m="speak" class="${listenMode === 'speak' ? 'on' : ''}">Speak</button>
+    </div>
+    <div class="chips" id="lsSrc">
+      ${pack ? `<button class="chip ${listenSource === 'ulpan' ? 'on' : ''}" data-s="ulpan">Ulpan sentences</button><button class="chip ${listenSource === 'words' ? 'on' : ''}" data-s="words">Ulpan words</button>` : ''}
+      <button class="chip ${listenSource === 'mine' || !pack ? 'on' : ''}" data-s="mine">My lessons</button>
+    </div>
+    <div class="panel" id="lsCard"></div>`;
+  el('lsSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { listenMode = b.dataset.m; newListenQ(); renderListen(); } };
+  el('lsSrc').onclick = (e) => { const b = e.target.closest('button'); if (b) { listenSource = b.dataset.s; newListenQ(); renderListen(); } };
+  const c = el('lsCard');
+  const it = lq.item;
+  if (listenMode === 'choose') {
+    c.innerHTML = `<button class="play-big" id="lsPlay" aria-label="Play">▶</button>
+      <p class="muted" style="text-align:center;margin:0 0 14px">What does it mean?</p>
+      <div class="q-opts">${lq.options.map((o) => `<button class="q-opt" data-o="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div><div id="lsFb"></div>`;
+    c.querySelectorAll('.q-opt').forEach((b) => b.onclick = () => {
+      if (lq.answered) return;
+      const ok = b.dataset.o === it.en;
+      c.querySelectorAll('.q-opt').forEach((x) => { if (x.dataset.o === it.en) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); x.disabled = true; });
+      finishListen(ok);
+    });
+  } else if (listenMode === 'dictation') {
+    c.innerHTML = `<button class="play-big" id="lsPlay" aria-label="Play">▶</button>
+      <div style="text-align:center"><button class="chip" id="lsSlow">🐢 Slower</button></div>
+      <p class="muted" style="text-align:center">Type what you hear</p>
+      <form id="lsForm" autocomplete="off"><input class="q-input" id="lsIn" lang="he" dir="rtl" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn wide" style="margin-top:10px">Check</button></form><div id="lsFb"></div>`;
+    el('lsSlow').onclick = () => speak(it.he, 0.6);
+    el('lsForm').onsubmit = (e) => { e.preventDefault(); if (lq.answered) { newListenQ(); renderListen(); return; } finishListen(normHe(el('lsIn').value) === normHe(it.he)); };
+  } else {
+    c.innerHTML = `<p class="muted" style="text-align:center;margin:4px 0">Say this in Hebrew</p>
+      <div class="q-text" style="text-align:center">${escapeHtml(it.en)}</div>
+      ${rec ? `<button class="play-big" id="lsMic" aria-label="Speak">🎤</button><p class="muted small" style="text-align:center" id="lsHeard">Tap the microphone and speak</p>` : ''}
+      <div class="btn-row2"><button class="btn ghost" id="lsShow">Show answer</button></div><div id="lsFb"></div>`;
+    if (rec) el('lsMic').onclick = () => {
+      const r = new rec();
+      r.lang = 'he-IL'; r.interimResults = false; r.maxAlternatives = 3;
+      el('lsHeard').textContent = 'Listening…';
+      r.onresult = (ev) => {
+        const alts = Array.from(ev.results[0]).map((a) => a.transcript);
+        el('lsHeard').textContent = 'Heard: ' + alts[0];
+        finishListen(alts.some((a) => normHe(a) === normHe(it.he)));
+      };
+      r.onerror = () => { el('lsHeard').textContent = 'Could not hear you. Check microphone access, or use Show answer.'; };
+      r.start();
+    };
+    el('lsShow').onclick = () => {
+      el('lsFb').innerHTML = `<div class="reveal-he">${escapeHtml(it.he)} ${speakBtn(it.he)}</div>
+        <div class="btn-row2"><button class="btn ghost" id="lsNo">Not yet</button><button class="btn" id="lsYes">I got it</button></div>`;
+      el('lsNo').onclick = () => { logActivity('listen', false); newListenQ(); renderListen(); };
+      el('lsYes').onclick = () => { logActivity('listen', true); newListenQ(); renderListen(); };
+    };
+  }
+  if (el('lsPlay')) { el('lsPlay').onclick = () => speak(it.he); }
+}
+function finishListen(ok) {
+  lq.answered = true;
+  logActivity('listen', ok);
+  const it = lq.item;
+  el('lsFb').innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><div class="fb-title">${ok ? 'Correct' : 'Not quite'}</div>
+    <div class="fb-ans">${escapeHtml(it.he)} ${speakBtn(it.he)}</div><div class="muted">${escapeHtml(it.en)}</div></div>
+    <button class="btn wide" id="lsNext" style="margin-top:12px">Next</button>`;
+  el('lsNext').onclick = () => { newListenQ(); renderListen(); };
+}
+
+// ---------- progress ----------
+function renderStats() {
+  const today = activity[dayKey()] || { n: 0, ok: 0 };
+  const pct = Math.min(100, Math.round(today.n / dailyGoal * 100));
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+  const max = Math.max(1, ...days.map((d) => (activity[dayKey(d)] || {}).n || 0));
+  let mastered = 0, learning = 0;
+  cards.forEach((c) => { const st = progress[c.id]; if (st && st.box >= 5) mastered++; else if (st && st.box >= 1) learning++; });
+  const againCount = {};
+  history.forEach((h) => { if (h.result === 'again') againCount[h.id] = (againCount[h.id] || 0) + 1; });
+  const weak = Object.entries(againCount).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ c: cards.find((x) => x.id === id), n })).filter((x) => x.c).slice(0, 8);
+  const weakVerbs = Object.entries(verbStats.verb).filter(([, s]) => s.w > 0).sort((a, b) => (b[1].w / (b[1].r + b[1].w)) - (a[1].w / (a[1].r + a[1].w)) || b[1].w - a[1].w).slice(0, 6);
+  const tried = pack ? pack.units.filter((u) => quizScores[u.id]).length : 0;
+  el('view-stats').innerHTML = `
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h3>Today</h3><span class="muted">${today.n} / ${dailyGoal} answers</span></div>
+      <div class="goal-bar"><div style="width:${pct}%"></div></div>
+      <div style="display:flex;align-items:center;gap:8px" class="muted small">Daily goal
+        <button class="icon-btn" id="goalMinus" aria-label="Lower goal">−</button><b>${dailyGoal}</b><button class="icon-btn" id="goalPlus" aria-label="Raise goal">+</button>
+        <span style="flex:1;text-align:right">${today.n ? Math.round(today.ok / today.n * 100) + '% right' : ''}</span></div>
+    </div>
+    <div class="stat-grid">
+      <div class="panel"><div class="big-num">${streakDays()}</div><div class="muted">day streak</div></div>
+      <div class="panel"><div class="big-num">${mastered}</div><div class="muted">words mastered</div></div>
+      <div class="panel"><div class="big-num">${learning}</div><div class="muted">words learning</div></div>
+      <div class="panel"><div class="big-num">${pack ? tried + '/' + pack.units.length : '0'}</div><div class="muted">ulpan quizzes done</div></div>
+    </div>
+    <div class="panel"><h3>Last 14 days</h3>
+      <div class="days">${days.map((d) => { const n = (activity[dayKey(d)] || {}).n || 0; return `<div class="d"><div class="bar ${n ? '' : 'zero'}" style="height:${Math.round(n / max * 70)}px" title="${n}"></div><span class="dl">${'SMTWTFS'[d.getDay()]}</span></div>`; }).join('')}</div>
+    </div>
+    <div class="panel"><h3>Verbs by binyan</h3>
+      ${BINYAN_ORDER.map((b) => { const s = verbStats.binyan[b] || { r: 0, w: 0 }; const t = s.r + s.w; const p = t ? Math.round(s.r / t * 100) : 0;
+        return `<div class="acc-row"><span class="an">${VERB_BINYANIM[b]}</span><span class="at"><div style="width:${p}%"></div></span><span class="ap">${t ? p + '% of ' + t : 'not tried'}</span></div>`; }).join('')}
+      ${weakVerbs.length ? `<div class="label">Verbs to review</div>${weakVerbs.map(([inf, s]) => `<div class="verb-li" data-lookup="${escapeHtml(inf)}"><span class="vl-he">${escapeHtml(inf)}</span><span class="vl-en">${s.w} wrong, ${s.r} right</span><span class="caret">›</span></div>`).join('')}` : ''}
+    </div>
+    <div class="panel"><h3>Words to review</h3>
+      ${weak.length ? weak.map(({ c, n }) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(c.heb)}</div><div class="wl-en">${escapeHtml(c.eng)} · "again" ${n}×</div></div>${speakBtn(c.heb)}<button class="icon-btn" data-lookup="${escapeHtml(c.heb)}" aria-label="Look up">🔎</button></div>`).join('')
+        : '<p class="muted" style="margin:0">Words you mark "Again" will show up here.</p>'}
+    </div>`;
+  el('goalMinus').onclick = async () => { dailyGoal = Math.max(10, dailyGoal - 10); await saveJson(GOAL_KEY, dailyGoal); renderStats(); };
+  el('goalPlus').onclick = async () => { dailyGoal = Math.min(300, dailyGoal + 10); await saveJson(GOAL_KEY, dailyGoal); renderStats(); };
+}
+
+// ---------- backup hooks used by Export / Import ----------
+async function exportExtra() {
+  return { pack, verbStats, quizScores, activity, dailyGoal };
+}
+async function importExtra(x) {
+  let ok = true;
+  if (x.pack) ok = (await verifiedSave(PACK_KEY, JSON.stringify(x.pack))) && ok;
+  if (x.verbStats) ok = (await verifiedSave(VSTATS_KEY, JSON.stringify(x.verbStats))) && ok;
+  if (x.quizScores) ok = (await verifiedSave(QUIZ_KEY, JSON.stringify(x.quizScores))) && ok;
+  if (x.activity) ok = (await verifiedSave(ACT_KEY, JSON.stringify(x.activity))) && ok;
+  if (x.dailyGoal) ok = (await verifiedSave(GOAL_KEY, JSON.stringify(x.dailyGoal))) && ok;
+  return ok;
+}
+
+// ---------- start ----------
+(async function initUlpan() {
+  if (!Storage.mode) await Storage.detect();
+  pack = await loadJson(PACK_KEY, null);
+  verbStats = await loadJson(VSTATS_KEY, { binyan: {}, verb: {} });
+  quizScores = await loadJson(QUIZ_KEY, {});
+  activity = await loadJson(ACT_KEY, {});
+  dailyGoal = await loadJson(GOAL_KEY, 30);
+  lookupCache = await loadJson(LOOKUP_CACHE_KEY, {});
+  if (pack) applyPack();
+})();

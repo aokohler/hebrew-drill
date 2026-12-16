@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="ulpan.css">
 <title>Hebrew Vocab Drill</title>
 <style>
   :root {
@@ -385,12 +386,14 @@
   </div>
   <div class="pealim-search">
     <form id="pealimForm" autocomplete="off">
-      <input type="search" id="pealimInput" placeholder="Search Pealim: כתב, likhtov, write" enterkeyhint="search" aria-label="Search Pealim">
+      <input type="search" id="pealimInput" placeholder="Look up a word or verb" enterkeyhint="search" aria-label="Search Pealim">
       <button type="button" class="ps-btn ps-star" id="pealimSaveBtn" title="Save this word" aria-label="Save this word">☆</button>
       <button type="submit" class="ps-btn">Search</button>
     </form>
     <div class="recent-row" id="recentRow" hidden></div>
   </div>
+  <div id="view-lookup" class="view" hidden></div>
+  <div id="view-cards" class="view">
   <div class="stats-row">
     <div class="stat"><div class="num" id="stat-due">–</div><div class="lbl">due now</div></div>
     <div class="stat"><div class="num" id="stat-learning">–</div><div class="lbl">learning</div></div>
@@ -418,7 +421,7 @@
   <p class="swipe-hint" id="swipeHint">swipe card: ← again · good →</p>
   <div class="pealim-actions" id="pealimActions" hidden>
     <a class="pealim-link" id="pealimLink" href="https://www.pealim.com/search/" rel="noopener noreferrer">
-      Conjugate <span class="heb-word" id="pealimWord"></span> on Pealim ↗
+      Conjugate <span class="heb-word" id="pealimWord"></span>
     </a>
     <button class="star-btn" id="cardStarBtn" title="Save this word" aria-label="Save this word">☆</button>
   </div>
@@ -429,7 +432,21 @@
   </div>
   <p class="kbd-hint">space to flip · 1 again · 2 hard · 3 good</p>
   <button class="reset-link" id="resetProgress">Reset my progress</button>
+  </div>
+  <div id="view-ulpan" class="view" hidden></div>
+  <div id="view-verbs" class="view" hidden></div>
+  <div id="view-listen" class="view" hidden></div>
+  <div id="view-stats" class="view" hidden></div>
 </div>
+<nav class="tabbar" id="tabbar">
+  <button data-view="cards" class="active"><span class="ti">🃏</span>Cards</button>
+  <button data-view="ulpan"><span class="ti">📘</span>Ulpan</button>
+  <button data-view="verbs"><span class="ti">🔤</span>Verbs</button>
+  <button data-view="listen"><span class="ti">🎧</span>Listen</button>
+  <button data-view="stats"><span class="ti">📊</span>Progress</button>
+</nav>
+<div class="sheet" id="unitSheet" hidden></div>
+<input type="file" accept="application/json,.json" id="packInput" hidden>
 
 <div class="history-overlay" id="historyOverlay" hidden>
   <div class="history-panel">
@@ -606,15 +623,34 @@ function computeCards() {
     if (e && e.deleted) return;
     out.push(e ? { ...c, ...e } : c);
   });
+  // Words from a loaded ulpan pack: lesson is "U:<unit id>".
+  packCards.forEach((c) => {
+    const e = edits[c.id];
+    if (e && e.deleted) return;
+    out.push(e ? { ...c, ...e } : c);
+  });
   return out;
 }
 
+let packCards = [];
+let packUnitLabels = {}; // "U:<id>" -> label, in pack order
 function lessonLabel(n) {
+  if (typeof n === 'string' && n.startsWith('U:')) return 'Ulpan: ' + (packUnitLabels[n] || n.slice(2));
   return n === 0 ? 'Custom' : ('Lesson ' + n);
+}
+// Old lessons by number, then ulpan units in booklet order, then Custom.
+function lessonSort(a, b) {
+  const rank = (x) => (x === 0 ? 2 : (typeof x === 'string' ? 1 : 0));
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
+  if (rank(a) === 1) {
+    const keys = Object.keys(packUnitLabels);
+    return keys.indexOf(a) - keys.indexOf(b);
+  }
+  return a - b;
 }
 
 let cards = computeCards();
-let lessons = Array.from(new Set(cards.map(c => c.lesson))).sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+let lessons = Array.from(new Set(cards.map(c => c.lesson))).sort(lessonSort);
 let currentFilter = 'all';
 let currentDirection = 'eng2heb';
 let queue = [];
@@ -813,7 +849,7 @@ async function dedupeCustomCardsOnLoad() {
 // the UI (lesson filter, current card, queue) consistent with the new data.
 function rebuildCardPool() {
   cards = computeCards();
-  lessons = Array.from(new Set(cards.map(c => c.lesson))).sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+  lessons = Array.from(new Set(cards.map(c => c.lesson))).sort(lessonSort);
   populateLessonFilter();
   queue = queue.filter(qc => cards.some(c => c.id === qc.id));
   if (currentCard) {
@@ -982,6 +1018,7 @@ function updatePealimLink() {
     return;
   }
   el('pealimLink').setAttribute('href', pealimUrl(currentCard.heb));
+  el('pealimLink').setAttribute('data-lookup', currentCard.heb); // opens the in-app table
   el('pealimWord').textContent = currentCard.heb;
   updateCardStar();
   el('pealimActions').hidden = false;
@@ -1102,6 +1139,7 @@ async function grade(result) {
   const dueAt = Date.now() + INTERVALS[box] * DAY;
   progress[currentCard.id] = { box, dueAt };
   logHistoryEntry(currentCard, result);
+  if (typeof logActivity === 'function') logActivity('cards', result === 'good');
   updateStats();
   showNextCard();
   await saveProgress();
@@ -1273,7 +1311,7 @@ function renderWordList() {
     return;
   }
   // Show most-recently-added custom words first, then base words by lesson.
-  const sorted = filtered.slice().sort((a, b) => a.lesson - b.lesson);
+  const sorted = filtered.slice().sort((a, b) => lessonSort(a.lesson, b.lesson));
   listEl.innerHTML = sorted.map(c => `
     <div class="word-row" data-id="${escapeHtml(c.id)}">
       <div class="word-row-text" data-action="edit">
@@ -1459,7 +1497,7 @@ el('importTextarea').addEventListener('input', updateImportPreview);
 // --- Delete a whole lesson at once ---
 function populateDeleteLessonSelect() {
   const sel = el('deleteLessonSelect');
-  sel.innerHTML = lessons.map(l => {
+  sel.innerHTML = lessons.filter(l => typeof l === 'number').map(l => {
     const count = cards.filter(c => c.lesson === l).length;
     return `<option value="${l}">${escapeHtml(lessonLabel(l))} (${count} word${count === 1 ? '' : 's'})</option>`;
   }).join('');
@@ -1644,6 +1682,8 @@ async function buildExportPayload() {
     history: savedHistory || [],
     saved: savedWords,
     recent: recentSearches,
+    // Ulpan pack, verb stats, quiz scores and daily activity (see ulpan.js).
+    extra: typeof exportExtra === 'function' ? await exportExtra() : {},
     settings: {
       theme: savedTheme,
       session: { direction: currentDirection, lessonFilter: currentFilter }
@@ -1688,6 +1728,11 @@ el('importDataInput').addEventListener('change', async (e) => {
     statusEl.className = 'manage-save-status error';
     return;
   }
+  if (data && data.format === 'hebrew-ulpan-pack' && typeof loadPackData === 'function') {
+    closeManage();
+    await loadPackData(data);
+    return;
+  }
   if (!data || data.format !== 'hebrew-flashcards-export') {
     statusEl.textContent = '⚠️ That is not a Hebrew flashcards backup file.';
     statusEl.className = 'manage-save-status error';
@@ -1705,6 +1750,7 @@ el('importDataInput').addEventListener('change', async (e) => {
   if (data.recent) writes.push([RECENT_KEY, JSON.stringify(data.recent)]);
   let ok = true;
   for (const [k, v] of writes) { if (!(await verifiedSave(k, v))) ok = false; }
+  if (data.extra && typeof importExtra === 'function') { if (!(await importExtra(data.extra))) ok = false; }
   const theme = data.settings && data.settings.theme;
   if (theme === 'dark' || theme === 'light') { try { await Storage.set(THEME_KEY, theme); } catch (err) {} }
   if (!ok) {
@@ -1797,11 +1843,11 @@ function renderSaved() {
   }
   list.innerHTML = savedWords.map((w, i) => `
     <div class="saved-row">
-      <a href="${escapeHtml(pealimUrl(w.heb))}">
+      <a href="${escapeHtml(pealimUrl(w.heb))}" data-lookup="${escapeHtml(w.heb)}">
         <div class="saved-row-heb">${escapeHtml(w.heb)}</div>
         ${w.eng ? `<div class="saved-row-eng">${escapeHtml(w.eng)}</div>` : ''}
       </a>
-      <span class="saved-row-go">Pealim ↗</span>
+      <span class="saved-row-go">Look up ›</span>
       <button data-remove="${i}" aria-label="Remove ${escapeHtml(w.heb)}">🗑</button>
     </div>`).join('');
 }
@@ -1812,7 +1858,7 @@ el('pealimForm').addEventListener('submit', async (e) => {
   if (!term) { el('pealimInput').focus(); return; }
   el('pealimInput').blur();
   await addRecent(term);
-  openPealim(term);
+  if (typeof openLookup === 'function') openLookup(term); else openPealim(term);
 });
 el('pealimInput').addEventListener('input', updateSearchStar);
 el('pealimSaveBtn').addEventListener('click', () => {
@@ -1833,7 +1879,7 @@ el('recentRow').addEventListener('click', async (e) => {
   if (!chip) return;
   const term = chip.getAttribute('data-term');
   await addRecent(term);
-  openPealim(term);
+  if (typeof openLookup === 'function') openLookup(term); else openPealim(term);
 });
 el('cardStarBtn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -1875,5 +1921,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.st
   }
 })();
 </script>
+<script src="verbs.js"></script>
+<script src="ulpan.js"></script>
 </body>
 </html>

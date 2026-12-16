@@ -1,6 +1,6 @@
 // Keeps the app working offline. Pages from other sites (Pealim) are never cached.
-const CACHE = 'hebrew-drill-v1';
-const FILES = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'hebrew-drill-v2';
+const FILES = ['./', 'index.html', 'verbs.js', 'ulpan.js', 'ulpan.css', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
