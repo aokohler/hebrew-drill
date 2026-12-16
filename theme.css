@@ -235,3 +235,59 @@ body.dark .history-badge { color: #0D1524; }
 .ctable td.f .pf-sub { display: block; direction: ltr; text-align: right; font-family: var(--sans); font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
 
 .mine-tag { font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 7px; margin-left: 4px; vertical-align: 1px; }
+
+/* ---------- study path ---------- */
+.umark { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; border: 2px solid var(--border); display: inline-block; box-sizing: border-box; }
+.umark.learning { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.umark.solid { border-color: var(--good); background: var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
+.unit-actions { margin: 4px 0 6px; }
+.unit-status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.continue-card { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.cc-title { font-size: 20px; font-weight: 700; margin-top: 2px; }
+.cc-he { font-family: var(--serif); font-size: 18px; text-align: left; margin-top: 2px; }
+.page-jump { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.page-jump span { flex: 1; font-size: 14px; }
+.page-jump input { width: 112px; min-height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); padding: 0 10px; font-size: 16px; }
+.page-jump .btn { min-height: 40px; padding: 0 14px; }
+.dots { display: flex; gap: 5px; margin: 0 0 12px; }
+.dots span { flex: 1; height: 4px; border-radius: 2px; background: var(--border); }
+.dots span.on { background: var(--accent); }
+.learn-card { min-height: 220px; }
+.learn-p { font-size: 18px; line-height: 1.6; margin: 0; }
+
+/* ---------- exercises ---------- */
+.x-kind { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+.x-sentence { font-family: var(--serif); font-size: 26px; line-height: 1.5; text-align: right; }
+.x-hint { margin: 6px 0 14px; text-align: right; font-size: 15px; }
+.x-line { min-height: 58px; border-bottom: 2px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; margin-bottom: 14px; }
+.x-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.tile {
+  font-family: var(--serif); font-size: 20px; font-weight: 600; min-height: 44px; padding: 4px 14px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); cursor: pointer;
+  box-shadow: 0 2px 0 var(--border);
+}
+.tile.in { box-shadow: none; background: var(--accent-soft); border-color: transparent; cursor: default; }
+.tile:disabled { opacity: 0.25; box-shadow: none; }
+.x-match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.x-col { display: flex; flex-direction: column; gap: 8px; }
+.tile.big { width: 100%; min-height: 52px; font-size: 19px; }
+.tile.big.en { font-family: var(--sans); font-size: 15px; }
+.tile.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.tile.done { opacity: 0.35; border-color: var(--good); box-shadow: none; cursor: default; }
+.tile.shake { animation: shake 0.35s; border-color: var(--again); }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.x-card { text-align: center; padding: 26px 0 12px; }
+.x-card .heb { font-size: 48px; }
+.x-card .eng { font-size: 26px; }
+.x-card .icon-btn { margin: 12px auto 0; }
+
+/* ---------- Today ---------- */
+.today-card { width: 100%; margin-bottom: 14px; }
+.tc-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.ring { width: 58px; height: 58px; flex-shrink: 0; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 7; }
+.ring-bg { stroke: var(--accent-soft); }
+.ring-fg { stroke: var(--good); stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.tc-title { font-size: 19px; font-weight: 700; }
+.rm-row { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+.rm-row input { font-size: 18px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); padding: 0 10px; }
