@@ -12,6 +12,8 @@ const ACT_KEY = 'hebrew-activity-v1';
 const GOAL_KEY = 'hebrew-daily-goal-v1';
 const LOOKUP_CACHE_KEY = 'hebrew-lookup-cache-v1';
 const MY_VERBS_KEY = 'hebrew-my-verbs-v1';
+const STUDY_KEY_KEY = 'hebrew-study-key-v1';
+let encPack = null; // the booklet, encrypted, as shipped with the app
 let myVerbs = []; // verbs added from Pealim, same shape as VERBS plus {custom: true, url}
 
 let pack = null;
@@ -30,11 +32,16 @@ const BINYAN_ORDER = ['paal', 'piel', 'hifil', 'nifal', 'hitpael'];
 
 // ---------- helpers ----------
 const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+// Compares Hebrew by its letters only. NFKC turns presentation forms (e.g. U+FB2A שׁ) into plain
+// letters; then vowel points, invisible direction marks (U+200E/U+200F/U+202A-202E/U+2066-2069),
+// zero-width characters, punctuation and anything else that isn't a Hebrew letter are dropped.
+// Final letters count as their ordinary forms, and spaces of any kind collapse to one.
 function normHe(s) {
   return String(s || '')
+    .normalize('NFKC')
     .replace(/[֑-ׇ]/g, '')
     .replace(/[ךםןףץ]/g, (c) => FINALS[c])
-    .replace(/[.,!?;:"'״׳()\-–־/…]/g, ' ')
+    .replace(/[^א-ת\s]/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
 function normEn(s) {
@@ -169,6 +176,42 @@ async function loadPackData(data) {
   toast(`Loaded ${data.title}: ${data.units.length} units`);
   return true;
 }
+// ---------- the built-in (encrypted) booklet ----------
+const fromB64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+async function decryptPack(enc, studyKey) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(studyKey.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(enc.kdf.salt), iterations: enc.kdf.iterations, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(enc.cipher.iv) }, key, fromB64(enc.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+// Unlocks the booklet with the study key and keeps it (and the key, for later booklet updates) on this phone.
+async function unlockPack(studyKey, quiet) {
+  if (!encPack) return false;
+  let data;
+  try { data = await decryptPack(encPack, studyKey); } catch (e) { return false; }
+  if (!(await verifiedSave(PACK_KEY, JSON.stringify(data)))) { if (!quiet) toast('⚠️ Could not save the booklet on this phone. Try again.'); return false; }
+  await saveJson(STUDY_KEY_KEY, studyKey.trim().toLowerCase());
+  pack = data;
+  applyPack();
+  if (!quiet) toast(`Unlocked ${data.title}`);
+  return true;
+}
+async function loadBuiltInPack() {
+  try {
+    const res = await fetch('ulpan-pack.enc.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    encPack = await res.json();
+  } catch (e) { return; }
+  // A key in the link (…/#key=xxxx-xxxx-xxxx) unlocks it; the key is never sent to the server.
+  const m = location.hash.match(/key=([a-z0-9-]+)/i);
+  if (m) { window.history.replaceState(null, '', location.pathname + location.search); }
+  const savedKey = m ? m[1] : await loadJson(STUDY_KEY_KEY, null);
+  const outdated = !pack || pack.id !== encPack.id || (pack.version || 0) < (encPack.version || 0) || (pack.made || '') < (encPack.made || '');
+  if (savedKey && outdated) await unlockPack(savedKey, !m);
+  if (currentView === 'ulpan') renderUlpan();
+}
+
 el('packInput').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
@@ -180,12 +223,23 @@ let ulpanTab = 'grammar';
 function renderUlpan() {
   const v = el('view-ulpan');
   if (!pack) {
-    v.innerHTML = `<div class="panel">
-      <h3>Your ulpan course</h3>
-      <p class="muted">Load the study file for your booklet: grammar explanations, examples, quizzes, and every word from the booklet as flashcards. It stays on this phone only.</p>
-      <button class="btn wide" id="loadPackBtn">Load ulpan file</button>
-    </div>`;
-    el('loadPackBtn').onclick = () => el('packInput').click();
+    v.innerHTML = encPack ? `<div class="panel">
+      <h3>Unlock your booklet</h3>
+      <p class="muted">Your ulpan booklet is built into the app, locked so that only you can read it. Enter your study key once; this phone remembers it.</p>
+      <form id="unlockForm" autocomplete="off"><input class="search-in" id="unlockKey" placeholder="Study key, e.g. abcd-efgh-jkmn" autocapitalize="off" autocorrect="off" spellcheck="false" style="direction:ltr;font-size:18px">
+      <button class="btn wide" id="unlockBtn">Unlock booklet</button></form>
+      <p class="muted small" id="unlockMsg" style="margin:10px 0 0"></p>
+    </div>` : `<div class="panel"><h3>Your ulpan course</h3>
+      <p class="muted">Couldn't load the booklet. Check your connection and open this tab again.</p></div>`;
+    if (el('unlockForm')) el('unlockForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const k = el('unlockKey').value;
+      if (!k.trim()) return;
+      el('unlockBtn').disabled = true; el('unlockMsg').textContent = 'Unlocking…';
+      const ok = await unlockPack(k);
+      if (ok) renderUlpan();
+      else { el('unlockBtn').disabled = false; el('unlockMsg').textContent = "That key didn't unlock the booklet. Check it and try again."; }
+    };
     return;
   }
   const units = pack.units.filter((u) => u.kind === ulpanTab);
@@ -193,7 +247,6 @@ function renderUlpan() {
     <div class="panel" style="padding:12px 16px">
       <div style="display:flex;align-items:center;gap:10px">
         <div style="flex:1"><h3>${escapeHtml(pack.title)}</h3><div class="muted">Level ${escapeHtml(pack.level || '')} · ${pack.units.length} units</div></div>
-        <button class="btn ghost" id="replacePackBtn" style="min-height:36px;font-size:13px">Replace</button>
       </div>
     </div>
     <div class="seg" id="ulpanSeg">
@@ -211,7 +264,6 @@ function renderUlpan() {
           ${badge}<span class="caret">›</span></div>`;
       }).join('')}
     </div>`;
-  el('replacePackBtn').onclick = () => el('packInput').click();
   el('ulpanSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { ulpanTab = b.dataset.t; renderUlpan(); } };
   v.querySelectorAll('.unit-row').forEach((r) => r.onclick = () => openUnit(r.dataset.unit));
 }
@@ -657,7 +709,15 @@ const PEALIM_BINYAN = { "PA'AL": 'paal', "PI'EL": 'piel', "HIF'IL": 'hifil', "NI
 function skeleton(s) { const n = normHe(s); return n.slice(0, 1) + n.slice(1).replace(/[וי]/g, ''); }
 function binyanOf(r) { const m = String(r.pos || '').toUpperCase().match(/PA'AL|PI'EL|HIF'IL|NIF'AL|HITPA'EL/); return m ? PEALIM_BINYAN[m[0]] : null; }
 function sameVerb(r, v) {
-  return !!(r && r.forms && r.forms['INF-L'] && v) && skeleton(r.forms['INF-L'].he) === skeleton(v.inf) && binyanOf(r) === v.binyan;
+  if (!(r && r.forms && r.forms['INF-L'] && v) || binyanOf(r) !== v.binyan) return false;
+  // Pealim's everyday spelling must match exactly when it's there: לשתות "to drink" and
+  // לשתות "to flow" (root שתת) share their letters, but not their everyday spelling.
+  // A conjugated form settles it (drink שתה, flow שתת).
+  const hu = r.forms['PERF-3ms'];
+  if (hu && hu.plain && v.past && normHe(hu.plain) !== normHe(v.past.hu)) return false;
+  const plain = r.forms['INF-L'].plain;
+  if (plain) return normHe(plain) === normHe(v.inf);
+  return skeleton(r.forms['INF-L'].he) === skeleton(v.inf);
 }
 // The app's own verb matching a Pealim result, if any (so it can be drilled).
 function builtinFor(r) { return VERBS.find((v) => sameVerb(r, v)) || null; }
@@ -996,6 +1056,7 @@ async function importExtra(x) {
   dailyGoal = await loadJson(GOAL_KEY, 30);
   lookupCache = await loadJson(LOOKUP_CACHE_KEY, {});
   myVerbs = await loadJson(MY_VERBS_KEY, []);
+  loadBuiltInPack();
   myVerbs.forEach((v) => { if (!VERBS.some((x) => x.inf === v.inf && x.binyan === v.binyan)) VERBS.push(v); });
   updateStreakChip();
   if (pack) applyPack();
