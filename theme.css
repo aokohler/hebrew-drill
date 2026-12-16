@@ -1,0 +1,231 @@
+/* Visual design: printed Hebrew (Frank Ruhl Libre) on cool stone, navy ink, techelet blue.
+   Loaded last, so it sets the look over the older styles. */
+
+@font-face { font-family: "Assistant"; src: url(fonts/assistant-hebrew-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Assistant"; src: url(fonts/assistant-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Assistant"; src: url(fonts/assistant-hebrew-600-normal.woff2) format("woff2"); font-weight: 500 600; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Assistant"; src: url(fonts/assistant-latin-600-normal.woff2) format("woff2"); font-weight: 500 600; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Assistant"; src: url(fonts/assistant-hebrew-700-normal.woff2) format("woff2"); font-weight: 700 800; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Assistant"; src: url(fonts/assistant-latin-700-normal.woff2) format("woff2"); font-weight: 700 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Frank Ruhl Libre"; src: url(fonts/frank-ruhl-libre-hebrew-500-normal.woff2) format("woff2"); font-weight: 400 500; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Frank Ruhl Libre"; src: url(fonts/frank-ruhl-libre-latin-500-normal.woff2) format("woff2"); font-weight: 400 500; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F; }
+@font-face { font-family: "Frank Ruhl Libre"; src: url(fonts/frank-ruhl-libre-hebrew-700-normal.woff2) format("woff2"); font-weight: 600 800; font-display: swap; unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: "Frank Ruhl Libre"; src: url(fonts/frank-ruhl-libre-latin-700-normal.woff2) format("woff2"); font-weight: 600 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F; }
+
+:root {
+  --bg: #F1F4F7;          /* cool stone */
+  --card-bg: #FFFFFF;
+  --ink: #13213A;         /* navy ink */
+  --muted: #5E6B7E;
+  --accent: #1C56C9;      /* techelet */
+  --accent-soft: #E3EBFA;
+  --on-accent: #FFFFFF;
+  --good: #4C7A2A;        /* olive */
+  --hard: #A86A0B;        /* amber */
+  --again: #B8322A;       /* pomegranate */
+  --border: #DCE2EA;
+  --serif: "Frank Ruhl Libre", "Times New Roman", serif;
+  --sans: "Assistant", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+body.dark {
+  --bg: #0D1524;
+  --card-bg: #16213A;
+  --ink: #E7ECF4;
+  --muted: #9AA7BC;
+  --accent: #7EA6FF;
+  --accent-soft: #1E2E52;
+  --on-accent: #0D1524;
+  --good: #8DBB63;
+  --hard: #E3A93C;
+  --again: #EE7B70;
+  --border: #26344F;
+  color-scheme: dark;
+}
+
+html, body { background: var(--bg); }
+body { font-family: var(--sans); font-size: 16px; color: var(--ink); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font-family: var(--sans); }
+:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Hebrew set as print: the serif carries the app's character. */
+.heb, .drill-inf, .lk-word, .unit-title-he, .reveal-he, .fb-ans, .ctable td.f, .ex-he, .wl-he, .vl-he,
+.history-entry-heb, .word-row-heb, .saved-row-heb, .pealim-link .heb-word, .brand-he {
+  font-family: var(--serif);
+}
+
+/* ---------- top bar ---------- */
+.app { padding-top: max(14px, env(safe-area-inset-top)); }
+.topbar {
+  width: 100%; max-width: 480px; display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+}
+.brand { flex: 1; display: flex; align-items: baseline; gap: 10px; }
+.brand-he { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; }
+.brand-en { font-size: 14px; color: var(--muted); font-weight: 600; }
+.menu-btn {
+  width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-bg);
+  color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.streak-chip {
+  font-size: 13px; font-weight: 700; color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent);
+  border: none; border-radius: 999px; padding: 7px 12px; cursor: pointer;
+}
+.streak-chip[hidden] { display: none; }
+
+/* ---------- search ---------- */
+.pealim-search { margin-bottom: 16px; }
+.pealim-search form {
+  display: flex; align-items: center; gap: 0; background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 14px; padding: 0 4px; min-height: 52px;
+}
+.pealim-search form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.pealim-search input {
+  border: none !important; background: transparent !important; box-shadow: none; outline: none;
+  font-size: 17px; padding: 12px 4px; min-width: 0;
+}
+.pealim-search input:focus-visible { outline: none; }
+.ps-go {
+  width: 44px; height: 44px; border: none; background: none; color: var(--muted); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; border-radius: 10px;
+}
+.pealim-search .ps-star {
+  width: 44px; height: 44px; border: none; background: none; color: var(--accent); font-size: 20px; cursor: pointer; border-radius: 10px;
+}
+.recent-chip { background: transparent; font-family: var(--sans); }
+.suggest-box { box-shadow: 0 10px 28px rgba(19, 33, 58, 0.10); }
+
+/* ---------- cards view ---------- */
+.deck-meta {
+  width: 100%; display: flex; align-items: baseline; gap: 16px; font-size: 14px; color: var(--muted); margin-bottom: 2px;
+}
+.deck-meta b { color: var(--ink); font-size: 18px; font-weight: 700; margin-right: 2px; font-variant-numeric: tabular-nums; }
+.deck-meta .dm-right { margin-left: auto; font-size: 13px; }
+.deck-sub { width: 100%; font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.save-indicator { display: inline; font-size: 13px; }
+.save-indicator.saved { display: none; }
+.session-progress, #sessionProgress { margin: 0; }
+
+.controls-row { margin-bottom: 14px; }
+select {
+  font-size: 15px; font-weight: 600; min-height: 44px; border-radius: 12px; padding: 0 34px 0 12px;
+  background: var(--card-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235E6B7E' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 12px center;
+}
+body.dark select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239AA7BC' stroke-width='1.8'/%3E%3C/svg%3E"); }
+
+.card {
+  min-height: 300px; border-radius: 24px; border: 1px solid var(--border); padding: 44px 22px 30px;
+  box-shadow: 0 1px 0 var(--border), 0 18px 40px -24px rgba(19, 33, 58, 0.35);
+  transition: transform 0.18s ease;
+}
+.card:active { transform: scale(0.99); }
+.card .lesson-tag { background: none; padding: 0; top: 16px; left: 18px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.heb { font-size: 56px; font-weight: 700; line-height: 1.15; margin-bottom: 4px; }
+.eng { font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.hint { font-size: 14px; margin-top: 18px; }
+.card-edit-btn { top: 12px; right: 12px; width: 36px; height: 36px; border: none; background: transparent; color: var(--muted); }
+.speak-btn {
+  width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border); color: var(--accent);
+  margin-top: 16px; background: var(--card-bg);
+}
+.swipe-hint { font-size: 13px; margin: -6px 0 12px; }
+
+.pealim-actions { gap: 8px; }
+.pealim-link {
+  border-radius: 14px; min-height: 48px; font-size: 15px; color: var(--accent); background: var(--accent-soft); border: none;
+}
+.pealim-link .heb-word { font-size: 19px; }
+.star-btn { border-radius: 14px; min-width: 52px; border: none; background: var(--accent-soft); color: var(--accent); font-size: 20px; }
+
+.btn-row { gap: 10px; }
+.btn-row button {
+  font-size: 16px; font-weight: 700; padding: 0; min-height: 58px; border-radius: 16px; color: var(--on-accent);
+  letter-spacing: 0.01em; transition: transform 0.12s ease, opacity 0.2s;
+}
+body.dark .btn-row button { color: #0D1524; }
+.btn-row button:disabled { opacity: 0.28; }
+.kbd-hint { margin-top: 10px; }
+
+/* ---------- tab bar ---------- */
+.tabbar {
+  background: color-mix(in srgb, var(--card-bg) 88%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px);
+  padding-top: 6px;
+}
+.tabbar button { font-size: 11.5px; font-weight: 700; gap: 3px; color: var(--muted); }
+.tabbar button .ti { filter: none; opacity: 1; width: 26px; height: 26px; display: block; }
+.tabbar button .ti svg { width: 26px; height: 26px; display: block; }
+.tabbar button.active { background: transparent; color: var(--accent); }
+.tabbar button.active .ti { transform: translateY(-1px); }
+
+/* ---------- shared pieces from the new screens ---------- */
+.panel { border-radius: 18px; }
+.label { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 700; color: var(--muted); margin: 18px 2px 6px; }
+.lk-sec { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--ink); font-weight: 700; margin: 18px 0 2px; }
+.btn { border-radius: 14px; min-height: 48px; color: var(--on-accent); }
+.btn.ghost { background: var(--accent-soft); border: none; color: var(--accent); }
+.chip { min-height: 36px; font-size: 14px; }
+.chip.on { color: var(--on-accent); }
+.seg { border-radius: 14px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.seg button { border-radius: 11px; font-size: 15px; }
+.seg button.on { box-shadow: 0 1px 2px rgba(19, 33, 58, 0.15); }
+.icon-btn { color: var(--accent); border: none; background: var(--accent-soft); }
+.icon-btn svg { width: 18px; height: 18px; }
+.unit-row .u-en { font-size: 16px; }
+.unit-row .u-he { font-family: var(--serif); font-size: 16px; }
+.badge.good { color: var(--good); }
+.drill-card { padding: 28px 18px; }
+.drill-inf { font-size: 44px; line-height: 1.1; }
+.pill { font-size: 15px; }
+.pill.he { font-family: var(--serif); font-size: 21px; }
+.q-input { font-family: var(--serif); font-size: 24px; border-radius: 14px; min-height: 56px; }
+.q-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.q-opt { border-radius: 14px; font-size: 18px; }
+.q-text { font-size: 20px; }
+.fb-ans { font-size: 24px; }
+.lk-word { font-size: 40px; line-height: 1.1; }
+.ctable td.f { font-size: 21px; font-weight: 700; }
+.ex .ex-he { font-size: 20px; line-height: 1.45; }
+.word-li .wl-he, .verb-li .vl-he { font-size: 20px; }
+.unit-title-he { font-size: 30px; line-height: 1.2; }
+.reveal-he { font-size: 28px; }
+.play-big { width: 104px; height: 104px; color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+.play-big svg { width: 44px; height: 44px; }
+.big-num { font-variant-numeric: tabular-nums; }
+.toast { border-radius: 14px; font-weight: 600; }
+
+/* ---------- menu, history, manage sheets ---------- */
+.history-overlay { background: rgba(13, 21, 36, 0.45); }
+.history-panel { border-radius: 24px 24px 0 0; padding-top: 10px; }
+.history-panel::before {
+  content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 10px;
+}
+.history-panel-header h2 { font-size: 20px; }
+.menu-panel { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.menu-row {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left;
+  background: var(--card-bg); border: none; border-bottom: 1px solid var(--border); padding: 14px 16px;
+  font-size: 17px; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.menu-row:first-of-type { border-radius: 16px 16px 0 0; }
+.menu-row:last-of-type { border-radius: 0 0 16px 16px; border-bottom: none; }
+.menu-row .mr-note { font-size: 13px; font-weight: 400; color: var(--muted); }
+.menu-row.danger { color: var(--again); margin-top: 0; }
+#themeToggle { flex-direction: row; justify-content: space-between; align-items: center; }
+.history-filter-chip.active { color: var(--on-accent); }
+.history-badge { color: #fff; }
+body.dark .history-badge { color: #0D1524; }
+.manage-actions button { border-radius: 12px; }
+.if-primary, .if-secondary { color: var(--on-accent) !important; }
+
+/* ---------- refinements after review ---------- */
+.deck-meta { gap: 18px; }
+.deck-meta .dm { white-space: nowrap; }
+#sessionProgress:empty, #sessionProgress:empty ~ .x, .deck-sep:has(+ #sessionProgress:empty) { display: none; }
+.recent-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-top: 10px; padding-bottom: 2px; }
+.recent-row::-webkit-scrollbar { display: none; }
+.recent-chip { flex-shrink: 0; white-space: nowrap; }
+.recent-clear { flex-shrink: 0; }
+.q-input::placeholder { font-family: var(--sans); font-size: 17px; color: var(--muted); opacity: 0.8; }
+.card .lesson-tag { background: none; }
+.pealim-search .ps-star { border: none; }

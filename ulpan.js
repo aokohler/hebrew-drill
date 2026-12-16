@@ -71,7 +71,9 @@ function speak(text, rate) {
     window.speechSynthesis.speak(u);
   } catch (e) { /* no speech on this device */ }
 }
-const speakBtn = (text) => `<button class="icon-btn" data-say="${escapeHtml(text)}" aria-label="Play">🔊</button>`;
+const ICON_SPEAK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const ICON_SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const speakBtn = (text) => `<button class="icon-btn" data-say="${escapeHtml(text)}" aria-label="Play">${ICON_SPEAK}</button>`;
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-say]');
   if (b) { e.stopPropagation(); speak(b.getAttribute('data-say')); }
@@ -86,6 +88,7 @@ async function logActivity(kind, correct) {
   d.n++; if (correct) d.ok++;
   d[kind] = (d[kind] || 0) + 1;
   activity[k] = d;
+  updateStreakChip();
   await saveJson(ACT_KEY, activity);
 }
 function streakDays() {
@@ -96,10 +99,30 @@ function streakDays() {
   return n;
 }
 
+// ---------- menu and streak ----------
+function openMenu() { el('menuOverlay').hidden = false; }
+function closeMenu() { el('menuOverlay').hidden = true; }
+el('menuBtn').addEventListener('click', openMenu);
+el('menuClose').addEventListener('click', closeMenu);
+el('menuOverlay').addEventListener('click', (e) => {
+  if (e.target === el('menuOverlay')) return closeMenu();
+  const row = e.target.closest('.menu-row');
+  if (row && row.id !== 'themeToggle') closeMenu(); // each row opens its own sheet
+});
+function updateStreakChip() {
+  const n = streakDays();
+  const chip = el('streakChip');
+  chip.hidden = n < 1;
+  chip.textContent = n === 1 ? '1 day' : `${n} days`;
+  chip.setAttribute('aria-label', `${n}-day streak. Open progress`);
+}
+el('streakChip').addEventListener('click', () => showView('stats'));
+
 // ---------- tabs ----------
 function showView(name) {
   currentView = name;
   document.body.dataset.view = name;
+  if (typeof hideSuggestions === 'function') hideSuggestions();
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + name; });
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   if (name === 'ulpan') renderUlpan();
@@ -219,7 +242,7 @@ function openUnit(id) {
     ${u.examples && u.examples.length ? `<div class="label">Examples</div><div class="panel" style="padding:4px 14px">${u.examples.map((x) => `<div class="ex"><div class="ex-text"><div class="ex-he">${escapeHtml(x[0])}</div><div class="ex-en">${escapeHtml(x[1])}</div></div>${speakBtn(x[0])}</div>`).join('')}</div>` : ''}
     ${u.words && u.words.length ? `<div class="label">Words (${u.words.length})</div><div class="panel" style="padding:4px 14px">
         <button class="btn ghost wide" id="studyWords" style="margin:8px 0">Study these as flashcards</button>
-        ${u.words.map((w) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(w.he)}</div><div class="wl-en">${escapeHtml(w.en)}${w.forms ? ' · ' + escapeHtml(w.forms) : ''}</div>${w.note ? `<div class="wl-note">${escapeHtml(w.note)}</div>` : ''}</div>${speakBtn(w.he)}<button class="icon-btn" data-lookup="${escapeHtml(w.he)}" aria-label="Look up">🔎</button></div>`).join('')}
+        ${u.words.map((w) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(w.he)}</div><div class="wl-en">${escapeHtml(w.en)}${w.forms ? ' · ' + escapeHtml(w.forms) : ''}</div>${w.note ? `<div class="wl-note">${escapeHtml(w.note)}</div>` : ''}</div>${speakBtn(w.he)}<button class="icon-btn" data-lookup="${escapeHtml(w.he)}" aria-label="Look up">${ICON_SEARCH}</button></div>`).join('')}
       </div>` : ''}
   </div>`;
   s.hidden = false;
@@ -544,6 +567,7 @@ function findVerbs(term) { return searchVerbsScored(term).filter((x) => x.s >= 9
 function renderSuggestions() {
   const box = el('suggestBox');
   const term = el('pealimInput').value.trim();
+  if (document.activeElement !== el('pealimInput')) { box.hidden = true; return; } // only while typing
   if (!term) { box.hidden = true; box.innerHTML = ''; return; }
   const verbs = searchVerbs(term).slice(0, 8);
   const nt = normHe(term), ne = normEn(term);
@@ -558,7 +582,7 @@ function renderSuggestions() {
 let suggestTimer = null;
 el('pealimInput').addEventListener('input', () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(renderSuggestions, 120); });
 el('pealimInput').addEventListener('focus', () => { if (el('pealimInput').value.trim()) renderSuggestions(); });
-function hideSuggestions() { el('suggestBox').hidden = true; }
+function hideSuggestions() { clearTimeout(suggestTimer); el('suggestBox').hidden = true; }
 
 // ---------- lookup (search bar) ----------
 let lookupReturn = 'cards';
@@ -724,7 +748,7 @@ function renderListen() {
   const c = el('lsCard');
   const it = lq.item;
   if (listenMode === 'choose') {
-    c.innerHTML = `<button class="play-big" id="lsPlay" aria-label="Play">▶</button>
+    c.innerHTML = `<button class="play-big" id="lsPlay" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
       <p class="muted" style="text-align:center;margin:0 0 14px">What does it mean?</p>
       <div class="q-opts">${lq.options.map((o) => `<button class="q-opt" data-o="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div><div id="lsFb"></div>`;
     c.querySelectorAll('.q-opt').forEach((b) => b.onclick = () => {
@@ -734,8 +758,8 @@ function renderListen() {
       finishListen(ok);
     });
   } else if (listenMode === 'dictation') {
-    c.innerHTML = `<button class="play-big" id="lsPlay" aria-label="Play">▶</button>
-      <div style="text-align:center"><button class="chip" id="lsSlow">🐢 Slower</button></div>
+    c.innerHTML = `<button class="play-big" id="lsPlay" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>
+      <div style="text-align:center"><button class="chip" id="lsSlow">Play slower</button></div>
       <p class="muted" style="text-align:center">Type what you hear</p>
       <form id="lsForm" autocomplete="off"><input class="q-input" id="lsIn" lang="he" dir="rtl" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn wide" style="margin-top:10px">Check</button></form><div id="lsFb"></div>`;
     el('lsSlow').onclick = () => speak(it.he, 0.6);
@@ -743,7 +767,7 @@ function renderListen() {
   } else {
     c.innerHTML = `<p class="muted" style="text-align:center;margin:4px 0">Say this in Hebrew</p>
       <div class="q-text" style="text-align:center">${escapeHtml(it.en)}</div>
-      ${rec ? `<button class="play-big" id="lsMic" aria-label="Speak">🎤</button><p class="muted small" style="text-align:center" id="lsHeard">Tap the microphone and speak</p>` : ''}
+      ${rec ? `<button class="play-big" id="lsMic" aria-label="Speak"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><p class="muted small" style="text-align:center" id="lsHeard">Tap the microphone and speak</p>` : ''}
       <div class="btn-row2"><button class="btn ghost" id="lsShow">Show answer</button></div><div id="lsFb"></div>`;
     if (rec) el('lsMic').onclick = () => {
       const r = new rec();
@@ -813,7 +837,7 @@ function renderStats() {
       ${weakVerbs.length ? `<div class="label">Verbs to review</div>${weakVerbs.map(([inf, s]) => `<div class="verb-li" data-lookup="${escapeHtml(inf)}"><span class="vl-he">${escapeHtml(inf)}</span><span class="vl-en">${s.w} wrong, ${s.r} right</span><span class="caret">›</span></div>`).join('')}` : ''}
     </div>
     <div class="panel"><h3>Words to review</h3>
-      ${weak.length ? weak.map(({ c, n }) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(c.heb)}</div><div class="wl-en">${escapeHtml(c.eng)} · "again" ${n}×</div></div>${speakBtn(c.heb)}<button class="icon-btn" data-lookup="${escapeHtml(c.heb)}" aria-label="Look up">🔎</button></div>`).join('')
+      ${weak.length ? weak.map(({ c, n }) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(c.heb)}</div><div class="wl-en">${escapeHtml(c.eng)} · "again" ${n}×</div></div>${speakBtn(c.heb)}<button class="icon-btn" data-lookup="${escapeHtml(c.heb)}" aria-label="Look up">${ICON_SEARCH}</button></div>`).join('')
         : '<p class="muted" style="margin:0">Words you mark "Again" will show up here.</p>'}
     </div>`;
   el('goalMinus').onclick = async () => { dailyGoal = Math.max(10, dailyGoal - 10); await saveJson(GOAL_KEY, dailyGoal); renderStats(); };
@@ -843,5 +867,6 @@ async function importExtra(x) {
   activity = await loadJson(ACT_KEY, {});
   dailyGoal = await loadJson(GOAL_KEY, 30);
   lookupCache = await loadJson(LOOKUP_CACHE_KEY, {});
+  updateStreakChip();
   if (pack) applyPack();
 })();

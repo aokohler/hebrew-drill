@@ -7,11 +7,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hebrew Drill">
-<meta name="theme-color" content="#faf8f5">
+<meta name="theme-color" content="#F1F4F7">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="ulpan.css">
 <title>Hebrew Vocab Drill</title>
 <style>
   :root {
@@ -367,39 +366,33 @@
     width: 32px; height: 32px; font-size: 13px; cursor: pointer; color: var(--muted); flex-shrink: 0;
   }
 </style>
+<link rel="stylesheet" href="ulpan.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <div class="app">
-  <div class="header-row">
-    <div class="header">
-      <p class="title">Hebrew Vocab Drill</p>
-      <p class="subtitle" id="subtitle">Loading your words…</p>
-      <p class="save-indicator" id="saveIndicator"></p>
-      <p class="session-progress" id="sessionProgress"></p>
-    </div>
-    <div class="header-btns">
-      <button class="history-toggle" id="savedToggle" title="Saved words" aria-label="Saved words">⭐</button>
-      <button class="history-toggle" id="manageToggle" title="Manage words">📝</button>
-      <button class="history-toggle" id="historyToggle" title="View study history">🕒</button>
-      <button class="theme-toggle" id="themeToggle" title="Toggle dark mode">🌙</button>
-    </div>
-  </div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-he" lang="he">עברית</span><span class="brand-en">Hebrew practice</span></div>
+    <button class="streak-chip" id="streakChip" hidden></button>
+    <button class="menu-btn" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </header>
   <div class="pealim-search">
     <form id="pealimForm" autocomplete="off">
-      <input type="search" id="pealimInput" placeholder="Look up a word or verb" enterkeyhint="search" aria-label="Search Pealim">
-      <button type="button" class="ps-btn ps-star" id="pealimSaveBtn" title="Save this word" aria-label="Save this word">☆</button>
-      <button type="submit" class="ps-btn">Search</button>
+      <button type="submit" class="ps-go" aria-label="Search"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <input type="search" id="pealimInput" placeholder="Look up a word or verb" enterkeyhint="search" aria-label="Look up a word or verb" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button type="button" class="ps-star" id="pealimSaveBtn" title="Save this word" aria-label="Save this word">☆</button>
     </form>
     <div class="panel suggest-box" id="suggestBox" hidden></div>
     <div class="recent-row" id="recentRow" hidden></div>
   </div>
   <div id="view-lookup" class="view" hidden></div>
   <div id="view-cards" class="view">
-  <div class="stats-row">
-    <div class="stat"><div class="num" id="stat-due">–</div><div class="lbl">due now</div></div>
-    <div class="stat"><div class="num" id="stat-learning">–</div><div class="lbl">learning</div></div>
-    <div class="stat"><div class="num" id="stat-mastered">–</div><div class="lbl">mastered</div></div>
+  <div class="deck-meta">
+    <span class="dm"><b id="stat-due">–</b> due</span>
+    <span class="dm"><b id="stat-learning">–</b> learning</span>
+    <span class="dm"><b id="stat-mastered">–</b> mastered</span>
   </div>
+  <p class="deck-sub"><span id="subtitle">Loading your words…</span><span class="deck-sep" aria-hidden="true">, </span><span id="sessionProgress"></span> <span class="save-indicator" id="saveIndicator"></span></p>
   <div class="controls-row">
     <select id="lessonFilter"></select>
     <select id="directionSelect">
@@ -415,11 +408,11 @@
         <div class="heb" id="cardFront"></div>
         <div class="hint" id="cardHint">tap to reveal</div>
       </div>
-      <button class="speak-btn" id="speakBtn" title="Hear pronunciation" hidden>🔊</button>
-      <button class="card-edit-btn" id="cardEditBtn" title="Edit this word">✏️</button>
+      <button class="speak-btn" id="speakBtn" title="Hear pronunciation" aria-label="Hear pronunciation" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <button class="card-edit-btn" id="cardEditBtn" title="Edit this word" aria-label="Edit this word"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
     </div>
   </div>
-  <p class="swipe-hint" id="swipeHint">swipe card: ← again · good →</p>
+  <p class="swipe-hint" id="swipeHint">Swipe left for Again, right for Good</p>
   <div class="pealim-actions" id="pealimActions" hidden>
     <a class="pealim-link" id="pealimLink" href="https://www.pealim.com/search/" rel="noopener noreferrer">
       Conjugate <span class="heb-word" id="pealimWord"></span>
@@ -431,8 +424,7 @@
     <button class="btn-hard" id="btnHard" disabled>Hard</button>
     <button class="btn-good" id="btnGood" disabled>Good</button>
   </div>
-  <p class="kbd-hint">space to flip · 1 again · 2 hard · 3 good</p>
-  <button class="reset-link" id="resetProgress">Reset my progress</button>
+  <p class="kbd-hint">Space flips the card. Keys 1, 2, 3 grade it.</p>
   </div>
   <div id="view-ulpan" class="view" hidden></div>
   <div id="view-verbs" class="view" hidden></div>
@@ -440,13 +432,23 @@
   <div id="view-stats" class="view" hidden></div>
 </div>
 <nav class="tabbar" id="tabbar">
-  <button data-view="cards" class="active"><span class="ti">🃏</span>Cards</button>
-  <button data-view="ulpan"><span class="ti">📘</span>Ulpan</button>
-  <button data-view="verbs"><span class="ti">🔤</span>Verbs</button>
-  <button data-view="listen"><span class="ti">🎧</span>Listen</button>
-  <button data-view="stats"><span class="ti">📊</span>Progress</button>
+  <button data-view="cards" class="active"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3.5" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 7v11.5a2 2 0 0 0 2 2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Cards</button>
+  <button data-view="ulpan"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>Ulpan</button>
+  <button data-view="verbs"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="700" font-family="Frank Ruhl Libre, serif" fill="currentColor">א</text><path d="M4 21h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Verbs</button>
+  <button data-view="listen"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 15v-3a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="14" width="4" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="16.5" y="14" width="4" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>Listen</button>
+  <button data-view="stats"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V13M10 20V8M15 20v-5M20 20V5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>Progress</button>
 </nav>
 <div class="sheet" id="unitSheet" hidden></div>
+<div class="history-overlay" id="menuOverlay" hidden>
+  <div class="history-panel menu-panel">
+    <div class="history-panel-header"><h2>Menu</h2><button class="history-close" id="menuClose" aria-label="Close">&times;</button></div>
+    <button class="menu-row" id="savedToggle"><span>Saved words</span><span class="mr-note">Words you starred</span></button>
+    <button class="menu-row" id="manageToggle"><span>Manage words and backup</span><span class="mr-note">Add, edit, import, export</span></button>
+    <button class="menu-row" id="historyToggle"><span>Study history</span><span class="mr-note">Every card you graded</span></button>
+    <button class="menu-row" id="themeToggle"><span id="themeLabel">Dark mode</span><span class="mr-note" id="themeNote">Off</span></button>
+    <button class="menu-row danger" id="resetProgress"><span>Reset card progress</span><span class="mr-note">Starts every card from new</span></button>
+  </div>
+</div>
 <input type="file" accept="application/json,.json" id="packInput" hidden>
 
 <div class="history-overlay" id="historyOverlay" hidden>
@@ -1205,7 +1207,9 @@ document.addEventListener('keydown', (e) => {
 const THEME_KEY = 'hebrew-vocab-theme';
 function applyTheme(theme) {
   document.body.classList.toggle('dark', theme === 'dark');
-  el('themeToggle').textContent = theme === 'dark' ? '☀️' : '🌙';
+  el('themeNote').textContent = theme === 'dark' ? 'On' : 'Off';
+  const tc = document.querySelector('meta[name=theme-color]');
+  if (tc) tc.setAttribute('content', theme === 'dark' ? '#0D1524' : '#F1F4F7');
 }
 async function initTheme() {
   let saved = null;
@@ -1240,7 +1244,8 @@ el('directionSelect').addEventListener('change', (e) => {
 });
 
 el('resetProgress').addEventListener('click', async () => {
-  if (!confirm('Reset all progress on these flashcards? This clears every box level.')) return;
+  if (!confirm('Reset progress on all cards? Every card starts again as new. Your words, history and ulpan progress are kept.')) return;
+  el('menuOverlay').hidden = true;
   progress = {};
   await saveProgress();
   updateStats();
