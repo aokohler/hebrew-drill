@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hebrew Drill">
+<meta name="theme-color" content="#faf8f5">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Hebrew Vocab Drill</title>
+<style>
+  :root {
+    --bg: #faf8f5;
+    --card-bg: #ffffff;
+    --ink: #2a2420;
+    --muted: #8a7f72;
+    --accent: #b5622f;
+    --accent-soft: #f0dfd0;
+    --good: #5c7a5a;
+    --hard: #b5622f;
+    --again: #b04a3f;
+    --border: #e8ddd0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    touch-action: manipulation;
+  }
+  .app {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(20px, env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .header { width: 100%; max-width: 480px; margin-bottom: 16px; }
+  .title { font-size: 20px; font-weight: 700; margin: 0 0 2px; }
+  .subtitle { font-size: 13px; color: var(--muted); margin: 0; }
+  .save-indicator { font-size: 11px; color: var(--muted); margin: 2px 0 0; min-height: 14px; }
+  .save-indicator.saved { color: var(--good); }
+  .stats-row {
+    display: flex; gap: 10px; width: 100%; max-width: 480px; margin-bottom: 16px;
+  }
+  .stat {
+    flex: 1; background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 8px; text-align: center;
+  }
+  .stat .num { font-size: 18px; font-weight: 700; }
+  .stat .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .controls-row {
+    width: 100%; max-width: 480px; display: flex; gap: 8px; margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  select {
+    font-family: inherit; font-size: 16px; padding: 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card-bg); color: var(--ink);
+    flex: 1; min-width: 140px; -webkit-appearance: none; appearance: none;
+  }
+  .card-wrap {
+    width: 100%; max-width: 480px; margin-bottom: 16px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    min-height: 220px;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    padding: 32px 20px;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    text-align: center;
+    position: relative;
+    user-select: none;
+  }
+  .card .lesson-tag {
+    position: absolute; top: 12px; left: 14px; font-size: 11px; color: var(--muted);
+    background: var(--accent-soft); padding: 3px 8px; border-radius: 6px;
+  }
+  .heb {
+    font-size: 40px; font-weight: 600; direction: rtl; margin-bottom: 6px; word-break: break-word;
+  }
+  .eng {
+    font-size: 22px; font-weight: 600; word-break: break-word;
+  }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 14px; }
+  .flip-face { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .btn-row {
+    width: 100%; max-width: 480px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+  }
+  .btn-row button {
+    font-family: inherit; font-size: 15px; font-weight: 600; padding: 16px 8px;
+    border-radius: 10px; border: none; color: white; cursor: pointer;
+  }
+  .btn-again { background: var(--again); }
+  .btn-hard { background: var(--hard); }
+  .btn-good { background: var(--good); }
+  .btn-row button:disabled { opacity: 0.35; cursor: default; }
+  .btn-row button:active:not(:disabled) { transform: scale(0.97); }
+  .reset-link {
+    font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer;
+    margin-top: 20px; background: none; border: none; padding: 8px;
+  }
+  .pealim-link {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; max-width: 480px;
+    font-size: 13px; font-weight: 600; color: var(--accent);
+    text-decoration: none; background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px; margin-bottom: 12px;
+  }
+  .pealim-link:active { background: var(--accent-soft); }
+  .pealim-link .heb-word { direction: rtl; font-weight: 700; }
+  .pealim-link[hidden] { display: none; }
+
+  body.dark {
+    --bg: #1c1a17;
+    --card-bg: #26221f;
+    --ink: #f0e9e0;
+    --muted: #a89d8e;
+    --accent: #e08a54;
+    --accent-soft: #3a2d22;
+    --good: #7fa87c;
+    --hard: #e08a54;
+    --again: #d16f61;
+    --border: #3a342e;
+  }
+  .header-row {
+    width: 100%; max-width: 480px; display: flex; align-items: flex-start;
+    justify-content: space-between; margin-bottom: 4px; gap: 8px;
+  }
+  .header-btns { display: flex; gap: 8px; flex-shrink: 0; }
+  .theme-toggle, .history-toggle {
+    font-size: 18px; line-height: 1; background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 10px; cursor: pointer; color: var(--ink);
+  }
+  .session-progress {
+    font-size: 12px; color: var(--muted); margin: 4px 0 0;
+  }
+  .speak-btn {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 50%;
+    width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; cursor: pointer; color: var(--accent); margin-top: 10px;
+  }
+  .speak-btn:active { background: var(--accent-soft); }
+  .speak-btn[hidden] { display: none; }
+  .swipe-hint {
+    font-size: 11px; color: var(--muted); text-align: center; margin: -8px 0 12px;
+  }
+  .kbd-hint {
+    font-size: 11px; color: var(--muted); text-align: center; margin: 4px 0 0;
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .kbd-hint { display: block; }
+  }
+
+  /* --- History panel --- */
+  .history-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .history-overlay[hidden] { display: none; }
+  .history-panel {
+    background: var(--bg); width: 100%; max-width: 480px; max-height: 88vh;
+    border-radius: 18px 18px 0 0; display: flex; flex-direction: column;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .history-panel-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+  }
+  .history-panel-header h2 { font-size: 17px; margin: 0; }
+  .history-close {
+    background: none; border: none; font-size: 22px; color: var(--muted); cursor: pointer;
+    padding: 4px 8px;
+  }
+  .history-filters {
+    display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .history-filter-chip {
+    font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px;
+    border-radius: 999px; border: 1px solid var(--border); background: var(--card-bg);
+    color: var(--muted); cursor: pointer;
+  }
+  .history-filter-chip.active {
+    background: var(--accent); border-color: var(--accent); color: white;
+  }
+  .history-list {
+    overflow-y: auto; flex: 1;
+  }
+  .history-day-header {
+    font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 0 6px;
+    text-transform: uppercase; letter-spacing: 0.02em;
+  }
+  .history-day-header:first-child { margin-top: 0; }
+  .history-entry {
+    display: flex; align-items: center; gap: 10px; padding: 10px 8px;
+    border-bottom: 1px solid var(--border); cursor: pointer;
+  }
+  .history-entry:active { background: var(--accent-soft); }
+  .history-entry-word { flex: 1; min-width: 0; }
+  .history-entry-heb { direction: rtl; font-weight: 700; font-size: 16px; }
+  .history-entry-eng { font-size: 12px; color: var(--muted); }
+  .history-entry-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .history-badge {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: white;
+    text-transform: uppercase;
+  }
+  .history-badge.again { background: var(--again); }
+  .history-badge.hard { background: var(--hard); }
+  .history-badge.good { background: var(--good); }
+  .history-entry-time { font-size: 11px; color: var(--muted); }
+  .history-empty {
+    text-align: center; color: var(--muted); font-size: 14px; padding: 40px 20px;
+  }
+  .history-clear-link {
+    font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer;
+    background: none; border: none; padding: 10px 8px 0; align-self: center;
+  }
+
+  /* --- Manage words panel --- */
+  .card-edit-btn {
+    position: absolute; top: 10px; right: 12px; background: var(--card-bg);
+    border: 1px solid var(--border); border-radius: 50%; width: 30px; height: 30px;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+    cursor: pointer; color: var(--muted);
+  }
+  .card-edit-form {
+    width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 4px 0;
+  }
+  .card-edit-form input {
+    font-family: inherit; font-size: 15px; padding: 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--ink); width: 100%;
+  }
+  .card-edit-form input.heb-input { direction: rtl; }
+  .card-edit-form-row { display: flex; gap: 8px; }
+  .card-edit-form-row input { flex: 1; }
+  .card-edit-form-btns { display: flex; gap: 8px; }
+  .card-edit-form-btns button {
+    flex: 1; font-family: inherit; font-size: 13px; font-weight: 600; padding: 10px;
+    border-radius: 8px; border: 1px solid var(--border); cursor: pointer;
+  }
+  .cef-save { background: var(--good); color: white; border-color: var(--good); }
+  .cef-cancel { background: var(--card-bg); color: var(--ink); }
+  .cef-delete { background: var(--again); color: white; border-color: var(--again); }
+
+  .manage-search {
+    width: 100%; font-family: inherit; font-size: 15px; padding: 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card-bg); color: var(--ink);
+    margin-bottom: 10px;
+  }
+  .manage-actions { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .manage-actions button {
+    flex: 1; min-width: 90px; font-family: inherit; font-size: 12px; font-weight: 600; padding: 10px 6px;
+    border-radius: 8px; border: 1px solid var(--border); background: var(--card-bg);
+    color: var(--accent); cursor: pointer;
+  }
+  .manage-save-status {
+    font-size: 12px; margin: -4px 0 12px; min-height: 14px; color: var(--muted);
+  }
+  .manage-save-status.saved { color: var(--good); }
+  .manage-save-status.error { color: var(--again); font-weight: 600; }
+  .card-edit-status {
+    font-size: 12px; text-align: center; margin: 0; min-height: 14px; color: var(--muted);
+  }
+  .card-edit-status.error { color: var(--again); font-weight: 600; }
+  .inline-form {
+    background: var(--accent-soft); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .inline-form[hidden] { display: none; }
+  .inline-form input, .inline-form textarea {
+    font-family: inherit; font-size: 15px; padding: 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--card-bg); color: var(--ink); width: 100%;
+  }
+  .inline-form input.heb-input, .inline-form textarea.heb-textarea { direction: rtl; }
+  .inline-form textarea { min-height: 90px; resize: vertical; direction: auto; }
+  .inline-form-row { display: flex; gap: 8px; }
+  .inline-form-row input { flex: 1; }
+  .inline-form-row.lesson-row input { flex: 0 0 90px; }
+  .inline-form label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .inline-form-btns { display: flex; gap: 8px; }
+  .inline-form-btns button {
+    flex: 1; font-family: inherit; font-size: 13px; font-weight: 600; padding: 10px;
+    border-radius: 8px; border: none; cursor: pointer; color: white;
+  }
+  .if-primary { background: var(--good); }
+  .if-secondary { background: var(--muted); }
+  .photo-import-row { display: flex; align-items: center; gap: 8px; }
+  .photo-import-btn {
+    font-family: inherit; font-size: 12px; font-weight: 600; padding: 8px 12px;
+    border-radius: 8px; border: 1px dashed var(--border); background: var(--card-bg);
+    color: var(--accent); cursor: pointer;
+  }
+  .photo-import-status { font-size: 12px; color: var(--muted); flex: 1; }
+  .import-preview { font-size: 12px; color: var(--muted); }
+  .word-list { overflow-y: auto; flex: 1; }
+  .word-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .word-row-text { flex: 1; min-width: 0; cursor: pointer; }
+  .word-row-heb { direction: rtl; font-weight: 700; font-size: 15px; }
+  .word-row-eng { font-size: 12px; color: var(--muted); }
+  .word-row-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  .word-row-btns button {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+    width: 32px; height: 32px; font-size: 13px; cursor: pointer; color: var(--muted);
+  }
+  .word-edit-row {
+    padding: 10px 8px; border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; background: var(--accent-soft);
+  }
+
+  /* --- Pealim search --- */
+  .pealim-search { width: 100%; max-width: 480px; margin-bottom: 14px; }
+  .pealim-search form { display: flex; gap: 8px; }
+  .pealim-search input {
+    flex: 1; min-width: 0; font-family: inherit; font-size: 16px; padding: 11px 12px;
+    border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg);
+    color: var(--ink); direction: auto;
+  }
+  .pealim-search .ps-btn {
+    font-family: inherit; font-size: 15px; font-weight: 600; padding: 0 14px; min-height: 44px;
+    border-radius: 10px; border: none; background: var(--accent); color: white; cursor: pointer;
+  }
+  .pealim-search .ps-star {
+    background: var(--card-bg); color: var(--accent); border: 1px solid var(--border);
+    font-size: 18px; padding: 0 12px;
+  }
+  .recent-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+  .recent-row[hidden] { display: none; }
+  .recent-chip {
+    font-family: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card-bg); color: var(--ink);
+    cursor: pointer; direction: auto;
+  }
+  .recent-clear {
+    font-family: inherit; font-size: 12px; color: var(--muted); background: none; border: none;
+    text-decoration: underline; cursor: pointer; padding: 6px 4px;
+  }
+  .pealim-actions { width: 100%; max-width: 480px; display: flex; gap: 8px; margin-bottom: 12px; }
+  .pealim-actions[hidden] { display: none; }
+  .pealim-actions .pealim-link { margin-bottom: 0; flex: 1; }
+  .star-btn {
+    flex: 0 0 auto; min-width: 48px; font-size: 18px; background: var(--card-bg);
+    border: 1px solid var(--border); border-radius: 10px; color: var(--accent); cursor: pointer;
+  }
+  .star-btn.on { background: var(--accent-soft); }
+  .saved-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .saved-row a { flex: 1; min-width: 0; text-decoration: none; color: var(--ink); }
+  .saved-row-heb { direction: rtl; font-weight: 700; font-size: 16px; text-align: left; }
+  .saved-row-eng { font-size: 12px; color: var(--muted); }
+  .saved-row-go { font-size: 12px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
+  .saved-row button {
+    background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px;
+    width: 32px; height: 32px; font-size: 13px; cursor: pointer; color: var(--muted); flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header-row">
+    <div class="header">
+      <p class="title">Hebrew Vocab Drill</p>
+      <p class="subtitle" id="subtitle">Loading your words…</p>
+      <p class="save-indicator" id="saveIndicator"></p>
+      <p class="session-progress" id="sessionProgress"></p>
+    </div>
+    <div class="header-btns">
+      <button class="history-toggle" id="savedToggle" title="Saved words" aria-label="Saved words">⭐</button>
+      <button class="history-toggle" id="manageToggle" title="Manage words">📝</button>
+      <button class="history-toggle" id="historyToggle" title="View study history">🕒</button>
+      <button class="theme-toggle" id="themeToggle" title="Toggle dark mode">🌙</button>
+    </div>
+  </div>
+  <div class="pealim-search">
+    <form id="pealimForm" autocomplete="off">
+      <input type="search" id="pealimInput" placeholder="Search Pealim: כתב, likhtov, write" enterkeyhint="search" aria-label="Search Pealim">
+      <button type="button" class="ps-btn ps-star" id="pealimSaveBtn" title="Save this word" aria-label="Save this word">☆</button>
+      <button type="submit" class="ps-btn">Search</button>
+    </form>
+    <div class="recent-row" id="recentRow" hidden></div>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="num" id="stat-due">–</div><div class="lbl">due now</div></div>
+    <div class="stat"><div class="num" id="stat-learning">–</div><div class="lbl">learning</div></div>
+    <div class="stat"><div class="num" id="stat-mastered">–</div><div class="lbl">mastered</div></div>
+  </div>
+  <div class="controls-row">
+    <select id="lessonFilter"></select>
+    <select id="directionSelect">
+      <option value="heb2eng">Hebrew → English</option>
+      <option value="eng2heb" selected>English → Hebrew</option>
+      <option value="mixed">Mixed</option>
+    </select>
+  </div>
+  <div class="card-wrap">
+    <div class="card" id="card">
+      <div class="lesson-tag" id="cardLesson"></div>
+      <div class="flip-face" id="cardFace">
+        <div class="heb" id="cardFront"></div>
+        <div class="hint" id="cardHint">tap to reveal</div>
+      </div>
+      <button class="speak-btn" id="speakBtn" title="Hear pronunciation" hidden>🔊</button>
+      <button class="card-edit-btn" id="cardEditBtn" title="Edit this word">✏️</button>
+    </div>
+  </div>
+  <p class="swipe-hint" id="swipeHint">swipe card: ← again · good →</p>
+  <div class="pealim-actions" id="pealimActions" hidden>
+    <a class="pealim-link" id="pealimLink" href="https://www.pealim.com/search/" rel="noopener noreferrer">
+      Conjugate <span class="heb-word" id="pealimWord"></span> on Pealim ↗
+    </a>
+    <button class="star-btn" id="cardStarBtn" title="Save this word" aria-label="Save this word">☆</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn-again" id="btnAgain" disabled>Again</button>
+    <button class="btn-hard" id="btnHard" disabled>Hard</button>
+    <button class="btn-good" id="btnGood" disabled>Good</button>
+  </div>
+  <p class="kbd-hint">space to flip · 1 again · 2 hard · 3 good</p>
+  <button class="reset-link" id="resetProgress">Reset my progress</button>
+</div>
+
+<div class="history-overlay" id="historyOverlay" hidden>
+  <div class="history-panel">
+    <div class="history-panel-header">
+      <h2>Study history</h2>
+      <button class="history-close" id="historyClose">&times;</button>
+    </div>
+    <div class="history-filters">
+      <button class="history-filter-chip active" data-filter="all">All</button>
+      <button class="history-filter-chip" data-filter="again">Again</button>
+      <button class="history-filter-chip" data-filter="hard">Hard</button>
+      <button class="history-filter-chip" data-filter="good">Good</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+    <button class="history-clear-link" id="clearHistory">Clear history</button>
+  </div>
+</div>
+
+<div class="history-overlay" id="savedOverlay" hidden>
+  <div class="history-panel">
+    <div class="history-panel-header">
+      <h2>Saved words</h2>
+      <button class="history-close" id="savedClose">&times;</button>
+    </div>
+    <div class="history-list" id="savedList"></div>
+  </div>
+</div>
+
+<div class="history-overlay" id="manageOverlay" hidden>
+  <div class="history-panel">
+    <div class="history-panel-header">
+      <h2>Manage words</h2>
+      <button class="history-close" id="manageClose">&times;</button>
+    </div>
+    <input class="manage-search" id="manageSearch" type="text" placeholder="Search words...">
+    <div class="manage-actions">
+      <button id="showAddForm">+ Add word</button>
+      <button id="showImportForm">+ Bulk import</button>
+      <button id="showDeleteLessonForm">🗑 Delete lesson</button>
+    </div>
+    <p class="manage-save-status" id="manageSaveStatus"></p>
+    <div class="manage-actions manage-export-row">
+      <button id="exportData">⬇ Export backup (JSON)</button>
+      <button id="importData">⬆ Import backup</button>
+    </div>
+    <input type="file" accept="application/json,.json" id="importDataInput" hidden>
+
+    <div class="inline-form" id="deleteLessonForm" hidden>
+      <label>Delete every word in one lesson at once — handy for fixing an accidental double-import.</label>
+      <select id="deleteLessonSelect"></select>
+      <div class="inline-form-btns">
+        <button class="if-secondary" id="deleteLessonCancel">Cancel</button>
+        <button class="cef-delete" id="deleteLessonConfirm" style="flex:1;border:none;border-radius:8px;">Delete this lesson</button>
+      </div>
+    </div>
+
+    <div class="inline-form" id="addForm" hidden>
+      <label>Hebrew</label>
+      <input type="text" class="heb-input" id="addHeb" placeholder="e.g. נושא">
+      <label>English</label>
+      <input type="text" id="addEng" placeholder="e.g. subject">
+      <label>Lesson number (leave blank for "Custom")</label>
+      <input type="number" id="addLesson" placeholder="e.g. 51">
+      <div class="inline-form-btns">
+        <button class="if-secondary" id="addCancel">Cancel</button>
+        <button class="if-primary" id="addSave">Add word</button>
+      </div>
+    </div>
+
+    <div class="inline-form" id="importForm" hidden>
+      <label>Paste your notes — one word per line, "hebrew - english"</label>
+      <textarea id="importTextarea" class="heb-textarea" placeholder="נושא - subject&#10;כתב - wrote"></textarea>
+      <div class="photo-import-row">
+        <button class="photo-import-btn" id="photoImportBtn">📷 Add from photo</button>
+        <span class="photo-import-status" id="photoImportStatus"></span>
+      </div>
+      <input type="file" accept="image/*" capture="environment" id="photoImportInput" hidden>
+      <label>Lesson number for all of these (leave blank for "Custom")</label>
+      <input type="number" id="importLesson" placeholder="e.g. 51">
+      <div class="import-preview" id="importPreview"></div>
+      <div class="inline-form-btns">
+        <button class="if-secondary" id="importCancel">Cancel</button>
+        <button class="if-primary" id="importSave">Import words</button>
+      </div>
+    </div>
+
+    <div class="word-list" id="wordList"></div>
+  </div>
+</div>
+
+<script>
+const VOCAB = 
+[{"lesson": 2, "heb": "רקד", "eng": "danced"}, {"lesson": 2, "heb": "אמר", "eng": "said"}, {"lesson": 2, "heb": "כתב", "eng": "wrote"}, {"lesson": 2, "heb": "שמע", "eng": "heard"}, {"lesson": 3, "heb": "לקח", "eng": "take"}, {"lesson": 3, "heb": "תזמן", "eng": "take your time"}, {"lesson": 3, "heb": "קח תכיסא", "eng": "take the chair"}, {"lesson": 3, "heb": "תתחדש", "eng": "when you get something new"}, {"lesson": 3, "heb": "תספורת", "eng": "haircut"}, {"lesson": 3, "heb": "מבחן", "eng": "exam, test"}, {"lesson": 3, "heb": "התרשם", "eng": "impressed"}, {"lesson": 3, "heb": "פעלו", "eng": "paa-loo) הם/הן"}, {"lesson": 3, "heb": "מזג אוויר", "eng": "the weather"}, {"lesson": 3, "heb": "שטויות", "eng": "nonsense (plural"}, {"lesson": 4, "heb": "כתבו", "eng": "an"}, {"lesson": 4, "heb": "נכתב", "eng": "was written"}, {"lesson": 4, "heb": "כתב", "eng": "he wrote"}, {"lesson": 4, "heb": "נרכש", "eng": "was purchased"}, {"lesson": 4, "heb": "רכש", "eng": "purchased"}, {"lesson": 4, "heb": "נרשם", "eng": "was written / enlisted"}, {"lesson": 4, "heb": "רשם", "eng": "wrote"}, {"lesson": 4, "heb": "חזל", "eng": "returned"}, {"lesson": 4, "heb": "כתב", "eng": "wrote"}, {"lesson": 4, "heb": "שוב", "eng": "to return"}, {"lesson": 5, "heb": "בא", "eng": "arrived"}, {"lesson": 5, "heb": "בודד", "eng": "lonely"}, {"lesson": 5, "heb": "אולי", "eng": "maybe"}, {"lesson": 5, "heb": "כיתה(ות", "eng": "classroom"}, {"lesson": 5, "heb": "אגדה", "eng": "legend"}, {"lesson": 5, "heb": "אגדי", "eng": "legendary"}, {"lesson": 5, "heb": "רץ", "eng": "ran"}, {"lesson": 5, "heb": "םק", "eng": "got up"}, {"lesson": 5, "heb": "בערך", "eng": "roughly"}, {"lesson": 5, "heb": "לפני", "eng": "before"}, {"lesson": 5, "heb": "אחרי", "eng": "after"}, {"lesson": 5, "heb": "זבל", "eng": "trash"}, {"lesson": 5, "heb": "זרק", "eng": "threw"}, {"lesson": 5, "heb": "סלון", "eng": "living room"}, {"lesson": 5, "heb": "עמד", "eng": "stood"}, {"lesson": 5, "heb": "חשוב", "eng": "important"}, {"lesson": 5, "heb": "רכש", "eng": "purchased"}, {"lesson": 5, "heb": "קזב", "eng": "pace"}, {"lesson": 5, "heb": "שוב פעם", "eng": "once again/another"}, {"lesson": 5, "heb": "שמר", "eng": "say"}, {"lesson": 5, "heb": "כתב", "eng": "write"}, {"lesson": 5, "heb": "ככה ככה", "eng": "SO SO"}, {"lesson": 6, "heb": "סופ\"ש", "eng": "about time"}, {"lesson": 6, "heb": "סופ שבוע", "eng": "finally the weekend"}, {"lesson": 6, "heb": "שיעורי בית", "eng": "homework"}, {"lesson": 6, "heb": "לגמרי", "eng": "totally"}, {"lesson": 6, "heb": "כמה", "eng": "several/how much"}, {"lesson": 6, "heb": "מצא", "eng": "found"}, {"lesson": 6, "heb": "כיסא", "eng": "chair"}, {"lesson": 6, "heb": ") כוכב", "eng": "star"}, {"lesson": 6, "heb": "חנות", "eng": "store"}, {"lesson": 6, "heb": "אולי", "eng": "maybe"}, {"lesson": 6, "heb": "מתי", "eng": "when"}, {"lesson": 6, "heb": "כבר", "eng": "already"}, {"lesson": 6, "heb": "גשום", "eng": "rainy"}, {"lesson": 6, "heb": "כיבגלל", "eng": "because"}, {"lesson": 6, "heb": "רז", "eng": "run"}, {"lesson": 6, "heb": "שאלה", "eng": "question"}, {"lesson": 6, "heb": "חשוב", "eng": "important"}, {"lesson": 6, "heb": ") היה", "eng": "it was/he was"}, {"lesson": 6, "heb": "התחיל", "eng": "began"}, {"lesson": 6, "heb": "בערך", "eng": "roughly"}, {"lesson": 6, "heb": "תשובה", "eng": "answer"}, {"lesson": 6, "heb": "גם לך", "eng": "you also"}, {"lesson": 6, "heb": "שולחן", "eng": "table"}, {"lesson": 7, "heb": "עייף", "eng": "tired"}, {"lesson": 7, "heb": "לא נורא", "eng": "not to worry"}, {"lesson": 7, "heb": "אלוהים ישמור", "eng": "god protect"}, {"lesson": 7, "heb": "מזג אוויר", "eng": "weather"}, {"lesson": 7, "heb": "חושב", "eng": "im thinking"}, {"lesson": 7, "heb": "התור", "eng": "the queue"}, {"lesson": 7, "heb": "ארוך", "eng": "long"}, {"lesson": 8, "heb": "רואה", "eng": "watching"}, {"lesson": 8, "heb": "סגור", "eng": "closed"}, {"lesson": 8, "heb": "דקה", "eng": "minute"}, {"lesson": 8, "heb": "שעה", "eng": "hour"}, {"lesson": 8, "heb": "שניה", "eng": "second"}, {"lesson": 8, "heb": "משפחה", "eng": "family"}, {"lesson": 8, "heb": "על", "eng": "about"}, {"lesson": 8, "heb": "חלך", "eng": "he is going"}, {"lesson": 8, "heb": "חודש", "eng": "month"}, {"lesson": 8, "heb": "שבוע", "eng": "week"}, {"lesson": 8, "heb": "שופט", "eng": "judge/judging"}, {"lesson": 8, "heb": "שומר", "eng": "guard"}, {"lesson": 8, "heb": "דבר", "eng": "a thing"}, {"lesson": 8, "heb": "מילים", "eng": "words"}, {"lesson": 8, "heb": "משפטים", "eng": "sentences"}, {"lesson": 8, "heb": "הורהים", "eng": "parent/s"}, {"lesson": 8, "heb": "אנשים", "eng": "people"}, {"lesson": 8, "heb": "איש", "eng": "person"}, {"lesson": 8, "heb": "בטוח", "eng": "sure"}, {"lesson": 8, "heb": "כמו", "eng": "like"}, {"lesson": 8, "heb": "רופא", "eng": "doctor"}, {"lesson": 8, "heb": "רופא משפחה", "eng": "family doctor"}, {"lesson": 8, "heb": "אחות", "eng": "a nurse"}, {"lesson": 8, "heb": "הולבת להיות אחות", "eng": "Roni is going to be a nurse"}, {"lesson": 8, "heb": "צער", "eng": "deep sadness"}, {"lesson": 8, "heb": "לצערי", "eng": "to my deep sadness"}, {"lesson": 8, "heb": "חזר", "eng": "returned"}, {"lesson": 8, "heb": "שמא", "eng": "thirsty"}, {"lesson": 8, "heb": "בריא", "eng": "healthy"}, {"lesson": 8, "heb": "גוף", "eng": "body"}, {"lesson": 8, "heb": "נפש", "eng": "soul"}, {"lesson": 8, "heb": "מורה", "eng": "teacher"}, {"lesson": 8, "heb": "משטרה", "eng": "police"}, {"lesson": 8, "heb": "רופאים", "eng": "doctors"}, {"lesson": 8, "heb": "לקוח", "eng": "customer"}, {"lesson": 9, "heb": "עבר", "eng": "moved to, passed by"}, {"lesson": 9, "heb": "לפני", "eng": "before"}, {"lesson": 9, "heb": "ליד", "eng": "next to"}, {"lesson": 9, "heb": "פיהק", "eng": "yawned"}, {"lesson": 9, "heb": "קרה", "eng": "happened"}, {"lesson": 9, "heb": "פותח", "eng": "opening"}, {"lesson": 9, "heb": "זבר", "eng": "remembered"}, {"lesson": 9, "heb": "מהר", "eng": "fast"}, {"lesson": 9, "heb": "יותר", "eng": "more"}, {"lesson": 9, "heb": "הזר", "eng": "returned"}, {"lesson": 9, "heb": "עד", "eng": "until"}, {"lesson": 9, "heb": "עד מתי", "eng": "until when?"}, {"lesson": 9, "heb": "הגיוני", "eng": "makes sense"}, {"lesson": 9, "heb": "חייב", "eng": "have to"}, {"lesson": 9, "heb": "כל כך", "eng": "very"}, {"lesson": 9, "heb": "רעב", "eng": "hungry"}, {"lesson": 9, "heb": "שבע", "eng": "full"}, {"lesson": 9, "heb": "הזוי", "eng": "crazy"}, {"lesson": 10, "heb": "צודק", "eng": "correct"}, {"lesson": 10, "heb": "צדק", "eng": "he was correct"}, {"lesson": 10, "heb": "צדק", "eng": "justice"}, {"lesson": 10, "heb": "שוויון", "eng": "equality"}, {"lesson": 10, "heb": "שוויון", "eng": "justice and equality"}, {"lesson": 10, "heb": "קרה", "eng": "Happened"}, {"lesson": 10, "heb": "זה קורה", "eng": "it happens"}, {"lesson": 10, "heb": "עבודה", "eng": "work place"}, {"lesson": 10, "heb": "כמה זמן לוקה", "eng": "how much time does it take?"}, {"lesson": 10, "heb": "רבע", "eng": "quarter"}, {"lesson": 10, "heb": "שעה", "eng": "hour"}, {"lesson": 10, "heb": "שעתיים", "eng": "two hours"}, {"lesson": 10, "heb": "'ש לי עבודות בצד", "eng": "| have work חס the side"}, {"lesson": 10, "heb": "לפעמים", "eng": "sometimes"}, {"lesson": 10, "heb": "הירח", "eng": "the moon"}, {"lesson": 10, "heb": "עד", "eng": "until"}, {"lesson": 10, "heb": "חזר", "eng": "returned/went back"}, {"lesson": 10, "heb": "מסעדה", "eng": "resturant"}, {"lesson": 10, "heb": "סעד", "eng": "feasted"}, {"lesson": 10, "heb": "זכר", "eng": "remember"}, {"lesson": 10, "heb": "חדר", "eng": "room"}, {"lesson": 10, "heb": "כושר", "eng": "fitness"}, {"lesson": 10, "heb": "בריא", "eng": "healthy"}, {"lesson": 10, "heb": "בעיה", "eng": "problem"}, {"lesson": 10, "heb": "מאוחר", "eng": "late"}, {"lesson": 10, "heb": "אחר כך", "eng": "after"}, {"lesson": 10, "heb": "אחרי", "eng": "after"}, {"lesson": 10, "heb": "ישן", "eng": "slept"}, {"lesson": 11, "heb": "מסך", "eng": "screen"}, {"lesson": 11, "heb": "סליחה על האיחור", "eng": "sorry for being late"}, {"lesson": 11, "heb": "על", "eng": "on top of, about"}, {"lesson": 11, "heb": "איחר", "eng": "was late"}, {"lesson": 11, "heb": "לאחר", "eng": "to be late"}, {"lesson": 11, "heb": "חייב", "eng": "essential/must"}, {"lesson": 11, "heb": "משקל", "eng": "weight"}, {"lesson": 11, "heb": "אחר כך", "eng": "after"}, {"lesson": 11, "heb": "מוקדם", "eng": "early"}, {"lesson": 11, "heb": "לקום", "eng": "to wake up"}, {"lesson": 11, "heb": "להיות", "eng": "to be"}, {"lesson": 11, "heb": "כש", "eng": "when"}, {"lesson": 11, "heb": "צבא", "eng": "the army"}, {"lesson": 11, "heb": "צהייל", "eng": "ההגנה לישראל NAY"}, {"lesson": 11, "heb": "מיטה", "eng": "bed"}, {"lesson": 11, "heb": "לעשות", "eng": "to do"}, {"lesson": 11, "heb": "מקלחת", "eng": "shower"}, {"lesson": 12, "heb": "שום דבר", "eng": "nothing"}, {"lesson": 12, "heb": "דבר", "eng": "thing"}, {"lesson": 12, "heb": "משהו", "eng": "something"}, {"lesson": 12, "heb": "פעם הבאה", "eng": "next time"}, {"lesson": 12, "heb": "סיים", "eng": "finished"}, {"lesson": 12, "heb": "השתפר", "eng": "improved"}, {"lesson": 12, "heb": "אחר", "eng": "different"}, {"lesson": 12, "heb": "פעם קודמת", "eng": "previous time"}, {"lesson": 12, "heb": "זוכר", "eng": "remember (past"}, {"lesson": 12, "heb": "זכר", "eng": "remembered"}, {"lesson": 12, "heb": "פגש", "eng": "met"}, {"lesson": 12, "heb": "פעישה", "eng": "meeting"}, {"lesson": 12, "heb": "חולצה", "eng": "shirt"}, {"lesson": 12, "heb": "מכנס", "eng": "pants"}, {"lesson": 12, "heb": "בזבוז של זמן", "eng": "a waste of time"}, {"lesson": 12, "heb": "עשה", "eng": "did, made"}, {"lesson": 12, "heb": "עשיתי", "eng": "| did"}, {"lesson": 12, "heb": "צפה", "eng": "viewed, watched"}, {"lesson": 12, "heb": "רצה", "eng": "wanted"}, {"lesson": 12, "heb": "אכתב", "eng": "will write |"}, {"lesson": 12, "heb": "שמע", "eng": "heard"}, {"lesson": 12, "heb": "הקלטה", "eng": "recording"}, {"lesson": 12, "heb": "הכי", "eng": "especially, the most"}, {"lesson": 12, "heb": "אפילו", "eng": "even"}, {"lesson": 12, "heb": "שיחק", "eng": "played"}, {"lesson": 12, "heb": "חייך", "eng": "smiled"}, {"lesson": 13, "heb": "שלחתי לך", "eng": "| sent you"}, {"lesson": 13, "heb": "שמע", "eng": "heard, listened"}, {"lesson": 13, "heb": "לא היה לי זמן", "eng": "| didn’t have time"}, {"lesson": 13, "heb": "עשיתי", "eng": "| did (past"}, {"lesson": 13, "heb": "קורה", "eng": "happens"}, {"lesson": 13, "heb": "חשוב", "eng": "important"}, {"lesson": 13, "heb": "רוב", "eng": "most"}, {"lesson": 13, "heb": "חלק", "eng": "a part, some of"}, {"lesson": 13, "heb": "יותר", "eng": "more"}, {"lesson": 13, "heb": "מצחיק", "eng": "funny"}, {"lesson": 13, "heb": "מכונה", "eng": "machine"}, {"lesson": 13, "heb": "שנת שירות", "eng": "year of service"}, {"lesson": 13, "heb": "שיחק", "eng": "played"}, {"lesson": 13, "heb": "שיחקתי", "eng": "I) played"}, {"lesson": 13, "heb": "לימד", "eng": "he taught"}, {"lesson": 13, "heb": "בישל", "eng": "cooked"}, {"lesson": 13, "heb": "שילם", "eng": "paid"}, {"lesson": 13, "heb": "קיבל", "eng": "received"}, {"lesson": 13, "heb": "מלמד", "eng": "male singular"}, {"lesson": 13, "heb": "מלמדת", "eng": "female singluar"}, {"lesson": 13, "heb": "מלמדים", "eng": "male plural"}, {"lesson": 13, "heb": "מלמדות", "eng": "female plural"}, {"lesson": 13, "heb": "ביקש", "eng": "asked"}, {"lesson": 14, "heb": "נפגש", "eng": "met up"}, {"lesson": 14, "heb": "בא", "eng": "came"}, {"lesson": 14, "heb": "בכלל", "eng": "at all/even"}, {"lesson": 14, "heb": "קצר", "eng": "short"}, {"lesson": 14, "heb": "שתה", "eng": "drank"}, {"lesson": 14, "heb": "קנה", "eng": "bought"}, {"lesson": 14, "heb": "סוג", "eng": "kind, type"}, {"lesson": 14, "heb": "לפעמים", "eng": "sometimes"}, {"lesson": 14, "heb": "לענייננו", "eng": "our business"}, {"lesson": 14, "heb": "זה לא עניינך", "eng": "its not your business"}, {"lesson": 14, "heb": "שירת", "eng": "served"}, {"lesson": 14, "heb": "שירות", "eng": "service"}, {"lesson": 14, "heb": "משרת", "eng": "servant"}, {"lesson": 14, "heb": "מדינה", "eng": "country"}, {"lesson": 14, "heb": "עיר", "eng": "city"}, {"lesson": 14, "heb": "הברה", "eng": "company"}, {"lesson": 14, "heb": "ביטוח", "eng": "insurance"}, {"lesson": 14, "heb": "ממשלה", "eng": "government"}, {"lesson": 14, "heb": "ישראל", "eng": "israel"}, {"lesson": 15, "heb": "של", "eng": "kind of"}, {"lesson": 15, "heb": "מגעיל", "eng": "gross"}, {"lesson": 15, "heb": "לדעתי", "eng": "in my opinion"}, {"lesson": 15, "heb": "שלי", "eng": "mine"}, {"lesson": 15, "heb": "שלך", "eng": "yours s.m"}, {"lesson": 15, "heb": "שלך", "eng": "yours 54"}, {"lesson": 15, "heb": "שלו", "eng": "his s.m"}, {"lesson": 15, "heb": "שלה", "eng": "her 8.1"}, {"lesson": 15, "heb": "שלנו", "eng": "ours 0"}, {"lesson": 15, "heb": "שלכם", "eng": "yours p.m"}, {"lesson": 15, "heb": "שלכן", "eng": "yours p.f"}, {"lesson": 15, "heb": "שלהם", "eng": "theirs p.m"}, {"lesson": 15, "heb": "שלהן", "eng": "theirs p.f"}, {"lesson": 15, "heb": "בית", "eng": "home"}, {"lesson": 15, "heb": "ביתך", "eng": "your (S.m) home"}, {"lesson": 15, "heb": "ניהל", "eng": "managed"}, {"lesson": 15, "heb": "הנהלה", "eng": "management"}, {"lesson": 15, "heb": "עדיף", "eng": "better"}, {"lesson": 15, "heb": "רווק", "eng": "single"}, {"lesson": 15, "heb": "שווה", "eng": "equals, worth it, hot attractive"}, {"lesson": 15, "heb": "תרגיל", "eng": "exercise"}, {"lesson": 15, "heb": "בוא", "eng": "come, rushing action (lets"}, {"lesson": 15, "heb": "שמע", "eng": "listened, heard"}, {"lesson": 15, "heb": "יותר מדי", "eng": "too much"}, {"lesson": 15, "heb": "ציפייה (ציפיות", "eng": "expectations"}, {"lesson": 15, "heb": "צוות", "eng": "small work team"}, {"lesson": 15, "heb": "מחלקה", "eng": "department"}, {"lesson": 15, "heb": "סמך", "eng": "trusted"}, {"lesson": 15, "heb": "סומך", "eng": "| trust"}, {"lesson": 15, "heb": "אני) אשלם", "eng": "| will pay"}, {"lesson": 15, "heb": "משלם", "eng": "lam paying"}, {"lesson": 15, "heb": "אנחנו) נשלם", "eng": "we will pay"}, {"lesson": 15, "heb": "אתה) תשלם", "eng": "you will pay**"}, {"lesson": 15, "heb": "הוא) ישלם", "eng": "he will pay"}, {"lesson": 15, "heb": "היא) תשלם", "eng": "she will pay**"}, {"lesson": 16, "heb": "מעניין", "eng": "interested"}, {"lesson": 16, "heb": "חזר", "eng": "returned"}, {"lesson": 16, "heb": "מצונן", "eng": "runny nose"}, {"lesson": 16, "heb": "כבוד", "eng": "respect"}, {"lesson": 16, "heb": "כיבד", "eng": "respected"}, {"lesson": 16, "heb": "לבטל", "eng": "to cancel"}, {"lesson": 16, "heb": "ראשון", "eng": "Sunday"}, {"lesson": 16, "heb": "שני", "eng": "Monday"}, {"lesson": 16, "heb": "שלישי", "eng": "Tuesday"}, {"lesson": 16, "heb": "רביעי", "eng": "Wednesday"}, {"lesson": 16, "heb": "חמישי", "eng": "Thursday"}, {"lesson": 16, "heb": "שישי", "eng": "Friday"}, {"lesson": 16, "heb": "תעשה חיים", "eng": "go live it up"}, {"lesson": 16, "heb": "צרפת", "eng": "France"}, {"lesson": 16, "heb": "גבוה", "eng": "high, tall"}, {"lesson": 16, "heb": "נמוך", "eng": "short, low"}, {"lesson": 16, "heb": "לצערי", "eng": "to my apologies"}, {"lesson": 16, "heb": "ראיתי", "eng": "saw |"}, {"lesson": 16, "heb": "ראה", "eng": "saw"}, {"lesson": 16, "heb": "עשה", "eng": "did"}, {"lesson": 16, "heb": "דבר ראשון", "eng": "first thing"}, {"lesson": 16, "heb": "משחק", "eng": "game"}, {"lesson": 16, "heb": "במיוחד", "eng": "especially"}, {"lesson": 16, "heb": "תורך", "eng": "התור שלך - your turn"}, {"lesson": 17, "heb": "קרוב", "eng": "close"}, {"lesson": 17, "heb": "רחוק", "eng": "far"}, {"lesson": 17, "heb": "סיבה", "eng": "reason"}, {"lesson": 17, "heb": "כואב לי הגרון", "eng": "my throat is hurting"}, {"lesson": 17, "heb": "מעניין", "eng": "interesting"}, {"lesson": 17, "heb": "טס", "eng": "fly"}, {"lesson": 17, "heb": "מקוה", "eng": "hope"}, {"lesson": 17, "heb": "לדעתי", "eng": "In my opinion"}, {"lesson": 17, "heb": "הלוואי", "eng": "| wish"}, {"lesson": 17, "heb": "לא אכפת לי", "eng": "| don’t care"}, {"lesson": 17, "heb": "לא משנה לי", "eng": "it doesn’t matter to me"}, {"lesson": 17, "heb": "לבקר", "eng": "to visit"}, {"lesson": 17, "heb": "אל", "eng": "don’t"}, {"lesson": 17, "heb": "חיבק", "eng": "hugged"}, {"lesson": 17, "heb": "חיבוקים", "eng": "hugs"}, {"lesson": 17, "heb": "קראתי את הספר", "eng": "THE) ה (1"}, {"lesson": 17, "heb": "ראיתי את רוני", "eng": "BEFORE ANAME )2"}, {"lesson": 17, "heb": "קניתי אותו", "eng": "PRONOUN (3"}, {"lesson": 17, "heb": "ראיתי את הוא", "eng": "verb + et + pronoun"}, {"lesson": 17, "heb": "ראיתי את הילד", "eng": "verb + et + noun"}, {"lesson": 17, "heb": "אותי", "eng": "me"}, {"lesson": 17, "heb": "אותך", "eng": "you S.M"}, {"lesson": 17, "heb": "אותך", "eng": "you 5.1"}, {"lesson": 17, "heb": "אותו", "eng": "him"}, {"lesson": 17, "heb": "אותה", "eng": "her"}, {"lesson": 18, "heb": "גמור", "eng": "finished, done"}, {"lesson": 18, "heb": "שלוק", "eng": "sip"}, {"lesson": 18, "heb": "יותר", "eng": "more"}, {"lesson": 18, "heb": "חזק", "eng": "strong"}, {"lesson": 18, "heb": "עדיף", "eng": "prefereably"}, {"lesson": 18, "heb": "מעצבן", "eng": "annoying"}, {"lesson": 18, "heb": "ענה", "eng": "answered"}, {"lesson": 18, "heb": "זוכר", "eng": "remember"}, {"lesson": 18, "heb": "גינה", "eng": "garden/park"}, {"lesson": 18, "heb": "בטוח", "eng": "certain, safe"}, {"lesson": 18, "heb": "מחרתיים (עוד יומיים", "eng": "in two days"}, {"lesson": 18, "heb": "סגר", "eng": "closed"}, {"lesson": 18, "heb": "עתיד", "eng": "future"}, {"lesson": 18, "heb": "קיבל", "eng": "received/got"}, {"lesson": 18, "heb": "לקבל", "eng": "to receive"}, {"lesson": 19, "heb": "תארים", "eng": "adjectives"}, {"lesson": 19, "heb": "אל", "eng": "god"}, {"lesson": 19, "heb": "תודה לאל", "eng": "thanks to god"}, {"lesson": 19, "heb": "לא נוח לי", "eng": "im not comfortable"}, {"lesson": 19, "heb": "מיהר", "eng": "rushed"}, {"lesson": 19, "heb": "מהר", "eng": "fast"}, {"lesson": 19, "heb": "ממהר", "eng": "rushing"}, {"lesson": 19, "heb": "מ", "eng": "from"}, {"lesson": 19, "heb": "טעה", "eng": "made a mistake"}, {"lesson": 19, "heb": "מותר", "eng": "allowed"}, {"lesson": 19, "heb": "לטעות", "eng": "to make mistake"}, {"lesson": 19, "heb": "ללמר", "eng": "to teach"}, {"lesson": 19, "heb": "נוסף", "eng": "additional"}, {"lesson": 19, "heb": "חיכה", "eng": "waited"}, {"lesson": 19, "heb": "מחכה", "eng": "waiting"}, {"lesson": 19, "heb": "הכי", "eng": "most"}, {"lesson": 19, "heb": "מלחמה", "eng": "war"}, {"lesson": 19, "heb": "מלצר", "eng": "waiter"}, {"lesson": 19, "heb": "סועד", "eng": "person eating at an establishment"}, {"lesson": 19, "heb": "תפריט", "eng": "menu"}, {"lesson": 19, "heb": "שולחן", "eng": "table"}, {"lesson": 19, "heb": "מנה", "eng": "meal"}, {"lesson": 19, "heb": "קינוח", "eng": "dessert"}, {"lesson": 19, "heb": "שתייה", "eng": "drinks"}, {"lesson": 19, "heb": "הזמנה", "eng": "order, reservation, invitation"}, {"lesson": 19, "heb": "הזמין", "eng": "ordered, reserved, invited"}, {"lesson": 19, "heb": "אגב", "eng": "by the way"}, {"lesson": 19, "heb": "שולחן לשניים", "eng": "table for two"}, {"lesson": 19, "heb": "הנה", "eng": "here"}, {"lesson": 19, "heb": "ממליץ", "eng": "recommend"}, {"lesson": 19, "heb": "מנה עיקרית", "eng": "main dish"}, {"lesson": 20, "heb": "בטחון", "eng": "confidence"}, {"lesson": 20, "heb": "אתה צריך יותר בטחון", "eng": "you need more confidence"}, {"lesson": 20, "heb": "ספר", "eng": "barber"}, {"lesson": 20, "heb": "טעוה", "eng": "mistake"}, {"lesson": 20, "heb": "כוונה", "eng": "purpose"}, {"lesson": 20, "heb": "פתאום", "eng": "suddenly"}, {"lesson": 20, "heb": "שעה", "eng": "hour"}, {"lesson": 20, "heb": "מה השעה", "eng": "whats the time"}, {"lesson": 20, "heb": "כמעת", "eng": "almost"}, {"lesson": 20, "heb": "תוכנית", "eng": "plans"}, {"lesson": 20, "heb": "עד", "eng": "until"}, {"lesson": 20, "heb": "קצר", "eng": "short"}, {"lesson": 20, "heb": "מלצר", "eng": "waiter"}, {"lesson": 20, "heb": "סועד", "eng": "a person eating at the place"}, {"lesson": 20, "heb": "רגישות", "eng": "sensitivity"}, {"lesson": 20, "heb": "רגיש", "eng": "sensitive"}, {"lesson": 20, "heb": "רגש", "eng": "emotion"}, {"lesson": 20, "heb": "צמחוני", "eng": "vegetarian"}, {"lesson": 20, "heb": "טבעוני", "eng": "vegan"}, {"lesson": 20, "heb": "צמח", "eng": "plant"}, {"lesson": 20, "heb": "טבע", "eng": "nature"}, {"lesson": 20, "heb": "רעב", "eng": "hungry"}, {"lesson": 20, "heb": "תפריט", "eng": "menu"}, {"lesson": 20, "heb": "תן", "eng": "give"}, {"lesson": 20, "heb": "המליץ", "eng": "recommended"}, {"lesson": 20, "heb": "הזמין", "eng": "ordered, reserved, invited"}, {"lesson": 20, "heb": "ביחד", "eng": "together"}, {"lesson": 20, "heb": "עדיין", "eng": "still"}, {"lesson": 20, "heb": "פגש", "eng": "met"}, {"lesson": 20, "heb": "חנות", "eng": "store"}, {"lesson": 20, "heb": "בגד", "eng": "clothes"}, {"lesson": 20, "heb": "בגד ים", "eng": "bathing suit"}, {"lesson": 20, "heb": "לקנות", "eng": "to buy, purchase"}, {"lesson": 20, "heb": "הולצה", "eng": "shirt"}, {"lesson": 20, "heb": "מכנס", "eng": "pants"}, {"lesson": 20, "heb": "כובע", "eng": "hat"}, {"lesson": 20, "heb": "צהוב", "eng": "yellow"}, {"lesson": 21, "heb": "עצמו", "eng": "itself, himself"}, {"lesson": 21, "heb": "עצמה", "eng": "itself"}, {"lesson": 21, "heb": "עבודה", "eng": "work"}, {"lesson": 21, "heb": "זוכר", "eng": "remember"}, {"lesson": 21, "heb": "זיכרון", "eng": "memory"}, {"lesson": 21, "heb": "הזיכרון", "eng": "rememberence day"}, {"lesson": 21, "heb": "ארוחה", "eng": "meal"}, {"lesson": 21, "heb": "צירוף", "eng": "connection between at least 2 words"}, {"lesson": 21, "heb": "ממשלה", "eng": "government"}, {"lesson": 21, "heb": "ממשלת ישראל", "eng": "israeli government"}, {"lesson": 21, "heb": "ארוחת בוקר", "eng": "breakfast"}, {"lesson": 21, "heb": "ארוחת צהריים", "eng": "lunch"}, {"lesson": 21, "heb": "ארוחת ערב", "eng": "dinner"}, {"lesson": 21, "heb": "אחרצהריים", "eng": "afternoon"}, {"lesson": 21, "heb": "ערב", "eng": "evening"}, {"lesson": 21, "heb": "לילה", "eng": "night"}, {"lesson": 21, "heb": "זה ילד חכם", "eng": "smart"}, {"lesson": 21, "heb": "זאת ילדה חכמה", "eng": "this is a smart girl"}, {"lesson": 21, "heb": "אלו  אלה", "eng": "these"}, {"lesson": 21, "heb": "ישן", "eng": "slept"}, {"lesson": 21, "heb": "איך ישנת אתמול", "eng": "how did you sleep yesterday?"}, {"lesson": 21, "heb": "לישול", "eng": "to sleep"}, {"lesson": 21, "heb": "בללי", "eng": "general"}, {"lesson": 21, "heb": "חוק", "eng": "law"}, {"lesson": 21, "heb": "חוקים", "eng": "laws"}, {"lesson": 21, "heb": "מוזר", "eng": "weird, odd"}, {"lesson": 21, "heb": "קרה", "eng": "happened"}, {"lesson": 21, "heb": "טיפס", "eng": "climed"}, {"lesson": 21, "heb": "בזמן ש", "eng": "in the time thatm while, during"}, {"lesson": 21, "heb": "חס", "eng": "nn"}, {"lesson": 21, "heb": "כמו", "eng": "like"}, {"lesson": 21, "heb": "שאמרתי", "eng": "| told you"}, {"lesson": 21, "heb": "איתי", "eng": "with me"}, {"lesson": 21, "heb": "איתך", "eng": "with you"}, {"lesson": 21, "heb": "בית", "eng": "school"}, {"lesson": 21, "heb": "תיק", "eng": "backpack"}, {"lesson": 21, "heb": "מחברת", "eng": "notebook"}, {"lesson": 21, "heb": "פתח", "eng": "opened"}, {"lesson": 21, "heb": "חיפש", "eng": "looked"}, {"lesson": 21, "heb": "מתחת", "eng": "under"}, {"lesson": 21, "heb": "כיסא", "eng": "chair"}, {"lesson": 21, "heb": "חייך", "eng": "smiled"}, {"lesson": 21, "heb": "חייכה", "eng": "smiled"}, {"lesson": 21, "heb": "ענה", "eng": "answered"}, {"lesson": 22, "heb": "טוב מדי", "eng": "too good"}, {"lesson": 22, "heb": "יותר מדי", "eng": "too much"}, {"lesson": 22, "heb": "אל תמהר", "eng": "don’t rush"}, {"lesson": 22, "heb": "דיבור", "eng": "speech"}, {"lesson": 22, "heb": "לימוד", "eng": "teachings, the art of studying"}, {"lesson": 22, "heb": "תוכנית", "eng": "plan"}, {"lesson": 22, "heb": "לעזוב", "eng": "to leave"}, {"lesson": 22, "heb": "קריירה", "eng": "career"}, {"lesson": 22, "heb": "עורך דין", "eng": "lawyer"}, {"lesson": 22, "heb": "בינה מלאכותית", "eng": "Al"}, {"lesson": 22, "heb": "שנה הבאה", "eng": "arriving, coming"}, {"lesson": 22, "heb": "שעה", "eng": "hour"}, {"lesson": 22, "heb": "גילה", "eng": "found out"}, {"lesson": 22, "heb": "גיליתי", "eng": "| found"}, {"lesson": 22, "heb": "כיס", "eng": "pocket"}, {"lesson": 22, "heb": "פיתח", "eng": "developed"}, {"lesson": 22, "heb": "מפתח", "eng": "develop"}, {"lesson": 22, "heb": "בטחון", "eng": "security, confidence"}, {"lesson": 22, "heb": "מוכר", "eng": "selling"}, {"lesson": 22, "heb": "לקוח", "eng": "customer"}, {"lesson": 22, "heb": "מכר", "eng": "sold"}, {"lesson": 22, "heb": "בגדים", "eng": "clothes"}, {"lesson": 22, "heb": "בגד ים", "eng": "bathing suit"}, {"lesson": 22, "heb": "קיבל", "eng": "received, got"}, {"lesson": 22, "heb": "קבלה", "eng": "reception, reciept"}, {"lesson": 22, "heb": "חס", "eng": "Tm"}, {"lesson": 22, "heb": "חס", "eng": "to try למדוד"}, {"lesson": 22, "heb": "תא מדידה", "eng": "changing room"}, {"lesson": 22, "heb": "לבש", "eng": "wore"}, {"lesson": 22, "heb": "לקנות", "eng": "to buy, purchase"}, {"lesson": 22, "heb": "הולצה", "eng": "shirt"}, {"lesson": 22, "heb": "מכנס", "eng": "pants"}, {"lesson": 22, "heb": "נעל נעליים", "eng": "shoes"}, {"lesson": 22, "heb": "גדב גרביים", "eng": "socks"}, {"lesson": 22, "heb": "עיניים", "eng": "eyes"}, {"lesson": 22, "heb": "תא", "eng": "chamber"}, {"lesson": 22, "heb": "שואה", "eng": "holocaust"}, {"lesson": 23, "heb": "סיוט", "eng": "nightmare"}, {"lesson": 23, "heb": "דה", "eng": "option"}, {"lesson": 23, "heb": "בקושי קמתי", "eng": "| barely woke up"}, {"lesson": 23, "heb": "בקושי", "eng": "barely"}, {"lesson": 23, "heb": "מה איתך", "eng": "whats with you"}, {"lesson": 23, "heb": "בנוגע", "eng": "regarding"}, {"lesson": 23, "heb": "יצא", "eng": "exited"}, {"lesson": 23, "heb": "לי", "eng": "| managed"}, {"lesson": 23, "heb": "עזר", "eng": "helped"}, {"lesson": 23, "heb": "עזרה ראשונה", "eng": "first aid"}, {"lesson": 23, "heb": "שריר", "eng": "muscle"}, {"lesson": 23, "heb": "\"רירי", "eng": "muscular"}, {"lesson": 23, "heb": "יכול", "eng": "can, may"}, {"lesson": 23, "heb": "מכופתרת", "eng": "button up"}, {"lesson": 23, "heb": "כפתור", "eng": "button"}, {"lesson": 23, "heb": "מותג", "eng": "brand"}, {"lesson": 23, "heb": "קו", "eng": "קווים - lines"}, {"lesson": 23, "heb": "פסים", "eng": "striped"}, {"lesson": 23, "heb": "מוזר", "eng": "odd, weird"}, {"lesson": 23, "heb": "אבוד", "eng": "lost"}, {"lesson": 23, "heb": "מקומי", "eng": "local"}, {"lesson": 23, "heb": "ענה", "eng": "replied, responded"}, {"lesson": 23, "heb": "כיוון", "eng": "direction"}, {"lesson": 23, "heb": "ראיון עבודה", "eng": "work interview"}, {"lesson": 23, "heb": "מונית", "eng": "cab, taxi"}, {"lesson": 23, "heb": "לך מפו", "eng": "go from here"}, {"lesson": 23, "heb": "אותו", "eng": "same"}, {"lesson": 23, "heb": "מולך", "eng": "in front of you"}, {"lesson": 23, "heb": "חיכה", "eng": "waited"}, {"lesson": 23, "heb": "עד", "eng": "until"}, {"lesson": 23, "heb": "ליד", "eng": "next to"}, {"lesson": 23, "heb": "אצל", "eng": "at"}, {"lesson": 23, "heb": "על", "eng": "on top, about"}, {"lesson": 23, "heb": "מעל", "eng": "above"}, {"lesson": 23, "heb": "מתחת", "eng": "under"}, {"lesson": 23, "heb": "להתחיל", "eng": "to begin"}, {"lesson": 23, "heb": "התחיל", "eng": "began"}, {"lesson": 23, "heb": "מתחיל", "eng": "| am beginning"}, {"lesson": 23, "heb": "מחזיר", "eng": "lam returning"}, {"lesson": 23, "heb": "חכניס", "eng": "put in"}, {"lesson": 23, "heb": "מכניס", "eng": "| am putting in"}, {"lesson": 23, "heb": "להחלית", "eng": "to decide"}, {"lesson": 23, "heb": "החליט", "eng": "decided"}, {"lesson": 23, "heb": "מחליט", "eng": "| am deciding"}, {"lesson": 23, "heb": "להחזיק", "eng": "to hold"}, {"lesson": 24, "heb": "ביחד", "eng": "together"}, {"lesson": 24, "heb": "כרעיל", "eng": "as usual"}, {"lesson": 24, "heb": "אמצע", "eng": "middle"}, {"lesson": 24, "heb": "ייורד", "eng": "fell"}, {"lesson": 24, "heb": "יורד בחוץ גשם", "eng": "is it raining outside?"}, {"lesson": 24, "heb": "הצליח", "eng": "succeeded, managed"}, {"lesson": 24, "heb": "חיכה", "eng": "waited"}, {"lesson": 24, "heb": "המתנה", "eng": "waiting"}, {"lesson": 24, "heb": "מדינה", "eng": "country"}, {"lesson": 24, "heb": "עדיין", "eng": "still"}, {"lesson": 24, "heb": "פחר", "eng": "fear"}, {"lesson": 24, "heb": "יכול", "eng": "can"}, {"lesson": 24, "heb": "אני לא יכול", "eng": "cant |"}, {"lesson": 24, "heb": "שבוע ש", "eng": "the week that"}, {"lesson": 24, "heb": "עבר", "eng": "passed"}, {"lesson": 24, "heb": "מבחן", "eng": "exam"}, {"lesson": 24, "heb": "נהנה", "eng": "had fun"}, {"lesson": 24, "heb": "איזור אזור", "eng": "area"}, {"lesson": 24, "heb": "רחוק", "eng": "far"}, {"lesson": 24, "heb": "קרוב", "eng": "close"}, {"lesson": 24, "heb": "ליד", "eng": "next to"}, {"lesson": 24, "heb": "לידם", "eng": "next to them"}, {"lesson": 24, "heb": "אל", "eng": "on top of"}, {"lesson": 24, "heb": "שמתי", "eng": "| left"}, {"lesson": 24, "heb": "אליך", "eng": "to you"}, {"lesson": 24, "heb": "עליך", "eng": "about you"}, {"lesson": 24, "heb": "מעל", "eng": "above"}, {"lesson": 24, "heb": "מעלב", "eng": "above him"}, {"lesson": 24, "heb": "מתחת", "eng": "under"}, {"lesson": 24, "heb": "קיץ", "eng": "summer"}, {"lesson": 24, "heb": "חורף", "eng": "winter"}, {"lesson": 24, "heb": "סתיו", "eng": "fall"}, {"lesson": 24, "heb": "אביב", "eng": "spring"}, {"lesson": 24, "heb": "עונה  עונות", "eng": "seasons"}, {"lesson": 24, "heb": "חום", "eng": "heat"}, {"lesson": 24, "heb": "לור", "eng": "cold"}, {"lesson": 24, "heb": "לח", "eng": "humid"}, {"lesson": 24, "heb": "קריר", "eng": "chilly"}, {"lesson": 24, "heb": "שיא", "eng": "record"}, {"lesson": 24, "heb": "שרף", "eng": "burnt"}, {"lesson": 24, "heb": "סידור", "eng": "arrangement"}, {"lesson": 24, "heb": "איש", "eng": "person"}, {"lesson": 24, "heb": "אישי", "eng": "personal"}, {"lesson": 24, "heb": "באופן כללי", "eng": "in general"}, {"lesson": 24, "heb": "הערבים", "eng": "the evenings"}, {"lesson": 25, "heb": "אמיתי", "eng": "real"}, {"lesson": 25, "heb": "או שקר", "eng": "true or false"}, {"lesson": 25, "heb": "שקרן", "eng": "liar"}, {"lesson": 25, "heb": "זקן", "eng": "old"}, {"lesson": 25, "heb": "זקנים", "eng": "old people"}, {"lesson": 25, "heb": "ביטל", "eng": "cancelled"}, {"lesson": 25, "heb": "השתכר", "eng": "got drunk"}, {"lesson": 25, "heb": "הצליח", "eng": "succeeded"}, {"lesson": 25, "heb": "שוטר", "eng": "policeman"}, {"lesson": 25, "heb": "עצר", "eng": "stopped"}, {"lesson": 25, "heb": "אגב", "eng": "btw"}, {"lesson": 25, "heb": "שלח", "eng": "sent"}, {"lesson": 25, "heb": "עדיין", "eng": "still"}, {"lesson": 25, "heb": "אצל", "eng": "in possession"}, {"lesson": 25, "heb": "איתי", "eng": "with me"}, {"lesson": 25, "heb": "איתך", "eng": "with you"}, {"lesson": 25, "heb": "איתו", "eng": "with him"}, {"lesson": 25, "heb": "איתה", "eng": "with her"}, {"lesson": 25, "heb": "סרט", "eng": "movie"}, {"lesson": 25, "heb": "חוף", "eng": "beach"}, {"lesson": 25, "heb": "חול", "eng": "sand"}, {"lesson": 25, "heb": "לחביא", "eng": "to bring"}, {"lesson": 25, "heb": "הביא", "eng": "brought"}, {"lesson": 25, "heb": "מביא", "eng": "bringing"}, {"lesson": 25, "heb": "פריפירות", "eng": "fruits"}, {"lesson": 25, "heb": "ירקות", "eng": "vegetables"}, {"lesson": 25, "heb": "פגש", "eng": "met"}, {"lesson": 25, "heb": "אל", "eng": "dont"}, {"lesson": 25, "heb": "אל תשכח", "eng": "don’t forget"}, {"lesson": 25, "heb": "עמד", "eng": "stood"}, {"lesson": 25, "heb": "בא", "eng": "came"}, {"lesson": 25, "heb": "יכל", "eng": "managed"}, {"lesson": 25, "heb": "זכר", "eng": "remembered"}, {"lesson": 25, "heb": "ביקש", "eng": "requested"}, {"lesson": 25, "heb": "דיבר", "eng": "spoke"}, {"lesson": 25, "heb": "סיפר", "eng": "told"}, {"lesson": 25, "heb": "תיאר", "eng": "described"}, {"lesson": 25, "heb": "שינה", "eng": "changed"}, {"lesson": 25, "heb": "הסבים", "eng": "agreed"}, {"lesson": 25, "heb": "הרגיש", "eng": "felt"}, {"lesson": 25, "heb": "הצליח", "eng": "managed"}, {"lesson": 25, "heb": "הבטיח", "eng": "promised"}, {"lesson": 26, "heb": "מחכה", "eng": "waiting, anticipated"}, {"lesson": 26, "heb": "עבר", "eng": "passed by"}, {"lesson": 26, "heb": "שבוה שעבר", "eng": "the week that passed, last"}, {"lesson": 26, "heb": "ראיון", "eng": "interview"}, {"lesson": 26, "heb": "ישן", "eng": "old"}, {"lesson": 26, "heb": "קיבל", "eng": "recevied, got"}, {"lesson": 26, "heb": "מטוס", "eng": "plane"}, {"lesson": 26, "heb": "טס", "eng": "flew"}, {"lesson": 26, "heb": "ישב", "eng": "sat"}, {"lesson": 26, "heb": "רגש", "eng": "emotion"}, {"lesson": 26, "heb": "רגישה", "eng": "emotional"}, {"lesson": 26, "heb": "מקשיב", "eng": "I listen"}, {"lesson": 26, "heb": "איתי", "eng": "with me"}, {"lesson": 26, "heb": "איתו", "eng": "with him"}, {"lesson": 27, "heb": "גבוה", "eng": "tall"}, {"lesson": 27, "heb": "נמוך", "eng": "short"}, {"lesson": 27, "heb": "ממני", "eng": "from me/than me"}, {"lesson": 27, "heb": "ממך", "eng": "from you/than you"}, {"lesson": 27, "heb": "ממנו", "eng": "from him/than him"}, {"lesson": 27, "heb": "ממנה", "eng": "from her/than her"}, {"lesson": 27, "heb": "נחמד", "eng": "kind/nice"}, {"lesson": 27, "heb": "דאג", "eng": "worried"}, {"lesson": 27, "heb": "אל תדאג", "eng": "don’t worry"}, {"lesson": 27, "heb": "הרביץ (לו", "eng": "hit (him"}, {"lesson": 27, "heb": "התפעל", "eng": "hitpael"}, {"lesson": 27, "heb": "לבש", "eng": "wore"}, {"lesson": 27, "heb": "התלבש", "eng": "got dressed"}, {"lesson": 27, "heb": "התאמן", "eng": "worked out"}, {"lesson": 27, "heb": "אימון", "eng": "trained/practiced"}, {"lesson": 27, "heb": ") השתמש", "eng": "used"}, {"lesson": 27, "heb": "חפר", "eng": "dug"}, {"lesson": 27, "heb": "חופר", "eng": "digging"}, {"lesson": 28, "heb": "הסתפר", "eng": "got a haircut"}, {"lesson": 28, "heb": "לדעתי", "eng": "in my opinion"}, {"lesson": 28, "heb": "הזכרון", "eng": "day of rememberance"}, {"lesson": 28, "heb": "מיוחד", "eng": "special"}, {"lesson": 28, "heb": "במיוחר", "eng": "especially"}, {"lesson": 28, "heb": "בית קברות", "eng": "graveyard/cemetery"}, {"lesson": 28, "heb": "העריך", "eng": "value"}, {"lesson": 28, "heb": "משלוח", "eng": "delivery"}, {"lesson": 28, "heb": "שלח", "eng": "sent"}, {"lesson": 28, "heb": "הפחיד", "eng": "scared"}, {"lesson": 28, "heb": "פחד", "eng": "fear"}, {"lesson": 28, "heb": "להפחיד", "eng": "to scare"}, {"lesson": 28, "heb": "אפחיד אותו", "eng": "| will scare him"}, {"lesson": 28, "heb": "החזיק", "eng": "held"}, {"lesson": 28, "heb": "התרכז", "eng": "focused"}, {"lesson": 28, "heb": "להתרכז", "eng": "to focus"}, {"lesson": 28, "heb": "להשתמש", "eng": "to use"}, {"lesson": 28, "heb": "להתלבש", "eng": "to get dressed"}, {"lesson": 28, "heb": "אתלבש", "eng": "| will get dressed"}, {"lesson": 28, "heb": "סבלנות", "eng": "patience"}, {"lesson": 28, "heb": "התעורר", "eng": "woke up"}, {"lesson": 28, "heb": "לעצמו", "eng": "to himself"}, {"lesson": 28, "heb": "הבטיח", "eng": "promised"}, {"lesson": 28, "heb": "מיהר", "eng": "rushed"}, {"lesson": 29, "heb": "שמח", "eng": "pleased"}, {"lesson": 29, "heb": "בישל", "eng": "cooked"}, {"lesson": 29, "heb": "שמנה", "eng": "fat girl"}, {"lesson": 29, "heb": "רזה", "eng": "skinny"}, {"lesson": 29, "heb": "התנהג", "eng": "behaved"}, {"lesson": 29, "heb": "התנהגות", "eng": "behaviour"}, {"lesson": 29, "heb": "פגש", "eng": "met"}, {"lesson": 29, "heb": "התיאש", "eng": "GAVE UP, TIRED OF SOMETHING"}, {"lesson": 29, "heb": "הצליח", "eng": "succeed"}, {"lesson": 29, "heb": "פתר", "eng": "solve"}, {"lesson": 29, "heb": "פתרון", "eng": "solution"}, {"lesson": 29, "heb": "מילוי", "eng": "to fill up"}, {"lesson": 29, "heb": "מילא", "eng": "filled up"}, {"lesson": 29, "heb": "איזה חתיך", "eng": "how attractive"}, {"lesson": 29, "heb": "סלון", "eng": "living room"}, {"lesson": 29, "heb": "תביא לי", "eng": "bring me"}, {"lesson": 29, "heb": "לחצות", "eng": "to cross"}, {"lesson": 29, "heb": "משוּנָה", "eng": "weird"}, {"lesson": 29, "heb": "הצהריים", "eng": "afternoon"}, {"lesson": 29, "heb": "מצחיק", "eng": "funny"}, {"lesson": 29, "heb": "פתום", "eng": "suddenly"}, {"lesson": 29, "heb": "קבש", "eng": "road"}, {"lesson": 29, "heb": "פיהק", "eng": "yawn"}, {"lesson": 30, "heb": "כיביתי", "eng": "| turned off"}, {"lesson": 30, "heb": "כיביתי את האור", "eng": "| turned off the light"}, {"lesson": 30, "heb": "אף", "eng": "nose"}, {"lesson": 30, "heb": "אף אחד", "eng": "but not even one person (no one"}, {"lesson": 30, "heb": "ראש", "eng": "head"}, {"lesson": 30, "heb": "רע", "eng": "bad"}, {"lesson": 30, "heb": "נורא", "eng": "terrible"}, {"lesson": 30, "heb": "הפסיר", "eng": "lost"}, {"lesson": 30, "heb": "הרויח", "eng": "earned"}, {"lesson": 30, "heb": "הרוחתי", "eng": "| earned"}, {"lesson": 30, "heb": "ניצח", "eng": "won"}, {"lesson": 30, "heb": "נצחון", "eng": "victory"}, {"lesson": 30, "heb": "מבחן", "eng": "exam"}, {"lesson": 30, "heb": "חשוב", "eng": "important"}, {"lesson": 30, "heb": "מקוה", "eng": "hope"}, {"lesson": 30, "heb": "תספורת", "eng": "haircut"}, {"lesson": 30, "heb": "גנבים", "eng": "theives, robberry"}, {"lesson": 30, "heb": "אגרוף", "eng": "boxing"}, {"lesson": 30, "heb": "מדהים", "eng": "incredible"}, {"lesson": 30, "heb": "מושלם", "eng": "perfect"}, {"lesson": 30, "heb": "לאן", "eng": "to where"}, {"lesson": 30, "heb": "בן דוד", "eng": "cousin (male"}, {"lesson": 30, "heb": "בת דודה", "eng": "cousin (female"}, {"lesson": 30, "heb": "לבד", "eng": "alone"}, {"lesson": 31, "heb": "עמוס", "eng": "crowded"}, {"lesson": 31, "heb": "במקרה", "eng": "by chance"}, {"lesson": 31, "heb": "פגש", "eng": "met"}, {"lesson": 31, "heb": "סיבב", "eng": "turn"}, {"lesson": 31, "heb": "צריך", "eng": "need"}, {"lesson": 31, "heb": "יכול", "eng": "can"}, {"lesson": 31, "heb": "חייב", "eng": "must"}, {"lesson": 31, "heb": "מותר", "eng": "allowed"}, {"lesson": 31, "heb": "מעדיף", "eng": "prefer"}, {"lesson": 31, "heb": "אמור", "eng": "supposed to"}, {"lesson": 31, "heb": "לעשן", "eng": "to smoke"}, {"lesson": 31, "heb": "בזמן ש", "eng": "during"}, {"lesson": 31, "heb": "לנשום", "eng": "to breathe"}, {"lesson": 31, "heb": "מצא", "eng": "found"}, {"lesson": 31, "heb": "איבד", "eng": "lost"}, {"lesson": 31, "heb": "אוז", "eng": "Car"}, {"lesson": 31, "heb": "אסור", "eng": "prohibited"}, {"lesson": 31, "heb": "לְוותֶר", "eng": "to give up"}, {"lesson": 32, "heb": "אהוב", "eng": "loved/love"}, {"lesson": 32, "heb": "אהובה", "eng": "my love"}, {"lesson": 32, "heb": "כוס", "eng": "vagina"}, {"lesson": 32, "heb": "פות", "eng": "vagina"}, {"lesson": 32, "heb": "כוס אמא שלך", "eng": "curseword"}, {"lesson": 32, "heb": "הקשיב", "eng": "listened"}, {"lesson": 32, "heb": "מבחן", "eng": "test"}, {"lesson": 32, "heb": "מעל", "eng": "above"}, {"lesson": 32, "heb": "מתחת", "eng": "below"}, {"lesson": 32, "heb": "ציון", "eng": "grade"}, {"lesson": 32, "heb": "כל כך", "eng": "very ,50"}, {"lesson": 32, "heb": "מדעי המוח", "eng": "brain science"}, {"lesson": 32, "heb": "מדעים", "eng": "science"}, {"lesson": 32, "heb": "כדי", "eng": "in order to"}, {"lesson": 32, "heb": "אחרון", "eng": "Last"}, {"lesson": 32, "heb": "בפעם האחרונה", "eng": "for the last time"}, {"lesson": 32, "heb": "ממוצע", "eng": "average"}, {"lesson": 32, "heb": "חיכה", "eng": "waited"}, {"lesson": 32, "heb": "סיבה", "eng": "reason"}, {"lesson": 33, "heb": "קבוצה", "eng": "team"}, {"lesson": 33, "heb": "קבוצות", "eng": "teams"}, {"lesson": 33, "heb": "מול", "eng": "in front, against"}, {"lesson": 33, "heb": "אני עומד מול הבית", "eng": "| am in front of the house"}, {"lesson": 33, "heb": "הבית מולי", "eng": "the house is in front of me"}, {"lesson": 33, "heb": "עומד לי", "eng": "| got a boner"}, {"lesson": 33, "heb": "תרגיל", "eng": "exercise"}, {"lesson": 33, "heb": "עד", "eng": "until"}, {"lesson": 33, "heb": "בשיעור הקודם", "eng": "last lesson"}, {"lesson": 33, "heb": "הקודם", "eng": "last"}, {"lesson": 33, "heb": "דף", "eng": "page, paper"}, {"lesson": 33, "heb": "שוכה", "eng": "| forget"}, {"lesson": 33, "heb": "שיער", "eng": "hair"}, {"lesson": 33, "heb": "חייב", "eng": "must (requires infinitive after"}, {"lesson": 33, "heb": "לדעת", "eng": "to know"}, {"lesson": 33, "heb": "צחק", "eng": "laughed"}, {"lesson": 33, "heb": "קשוח", "eng": "strict"}, {"lesson": 33, "heb": "הצחיק", "eng": "made someone laugh"}, {"lesson": 33, "heb": "יצא", "eng": "exited"}, {"lesson": 33, "heb": "אנחנו יוצאים", "eng": "we are going out"}, {"lesson": 33, "heb": "חגיגה", "eng": "celebration"}, {"lesson": 33, "heb": "הזמן טס", "eng": "time flies"}, {"lesson": 33, "heb": "טס", "eng": "flew"}, {"lesson": 33, "heb": "טיסה", "eng": "flight"}, {"lesson": 33, "heb": "מטוס", "eng": "plane"}, {"lesson": 33, "heb": "קיצר", "eng": "in short"}, {"lesson": 33, "heb": "הבל", "eng": "a bummer, a shame"}, {"lesson": 34, "heb": "צד", "eng": "side"}, {"lesson": 34, "heb": "חזק", "eng": "strong"}, {"lesson": 34, "heb": "חתונה", "eng": "wedding"}, {"lesson": 34, "heb": "אני יכול", "eng": "can"}, {"lesson": 34, "heb": "סוף שבוע", "eng": "weekend’"}, {"lesson": 34, "heb": "מוזר", "eng": "weird"}, {"lesson": 34, "heb": "התרגל", "eng": "got used to, climatised"}, {"lesson": 34, "heb": "התעורר", "eng": "woke up"}, {"lesson": 34, "heb": "לעצמו", "eng": "to himself"}, {"lesson": 34, "heb": "הבטיח", "eng": "promised"}, {"lesson": 34, "heb": "התלבש", "eng": "get dressed"}, {"lesson": 34, "heb": "לבש", "eng": "wore"}, {"lesson": 34, "heb": "חתקלח", "eng": "showered"}, {"lesson": 34, "heb": "לצאת", "eng": "to left"}, {"lesson": 34, "heb": "לפני ש", "eng": "before that"}, {"lesson": 34, "heb": "אחרי ש", "eng": "after that"}, {"lesson": 34, "heb": "מטבח", "eng": "kitchen"}, {"lesson": 34, "heb": "הסתכל על", "eng": "looked at"}, {"lesson": 34, "heb": "חיכה", "eng": "waited"}, {"lesson": 34, "heb": "ענה", "eng": "replied"}, {"lesson": 34, "heb": "פקק", "eng": "traffic, lid"}, {"lesson": 34, "heb": "כעס", "eng": "got mad, got upset"}, {"lesson": 34, "heb": "מתסכל", "eng": "frustrating"}, {"lesson": 34, "heb": "גיל", "eng": "age"}, {"lesson": 34, "heb": "מילא", "eng": "to fill"}, {"lesson": 34, "heb": "הביא", "eng": "bring"}, {"lesson": 35, "heb": "שעון", "eng": "watch, clock"}, {"lesson": 35, "heb": "התעורר", "eng": "woke up"}, {"lesson": 35, "heb": "שעון מעורר", "eng": "alarm"}, {"lesson": 35, "heb": "תקופה", "eng": "period"}, {"lesson": 35, "heb": "עמוס", "eng": "busy"}, {"lesson": 35, "heb": "אגב", "eng": "btw"}, {"lesson": 35, "heb": "כמעט", "eng": "barely"}, {"lesson": 35, "heb": "מ", "eng": "other than"}, {"lesson": 35, "heb": "יותר מדי", "eng": "too much"}, {"lesson": 35, "heb": "השקיע", "eng": "invested"}, {"lesson": 35, "heb": "אי אפשר", "eng": "not possible"}, {"lesson": 35, "heb": "לא אכפת לו", "eng": "he doesn’t care"}, {"lesson": 35, "heb": "שבועיים", "eng": "2 weeks"}, {"lesson": 35, "heb": "חודשיים", "eng": "2 months"}, {"lesson": 35, "heb": "שנתיים", "eng": "2 years"}, {"lesson": 35, "heb": "מצחיק", "eng": "funny"}, {"lesson": 35, "heb": "חכם", "eng": "smart"}, {"lesson": 35, "heb": "כרעיל", "eng": "as usual"}, {"lesson": 35, "heb": "הביא", "eng": "brought"}, {"lesson": 35, "heb": "שכן (שכנים", "eng": "neighbours"}, {"lesson": 35, "heb": "צרפת", "eng": "france"}, {"lesson": 35, "heb": "צרפתית", "eng": "french"}, {"lesson": 35, "heb": "אנגליה", "eng": "england"}, {"lesson": 35, "heb": "שיתף", "eng": "shared"}, {"lesson": 35, "heb": "שיתף פעולה", "eng": "collaborate"}, {"lesson": 35, "heb": "בישול", "eng": "cooking"}, {"lesson": 35, "heb": "יפוס", "eng": "climbing"}, {"lesson": 35, "heb": "זה תלוי", "eng": "It depends"}, {"lesson": 35, "heb": "מבחן", "eng": "exam"}, {"lesson": 35, "heb": "יצירה", "eng": "creation"}, {"lesson": 35, "heb": "יצירתי", "eng": "creative"}, {"lesson": 35, "heb": "יצר", "eng": "created"}, {"lesson": 35, "heb": "התגעגע (אל", "eng": "missed"}, {"lesson": 35, "heb": "מאז", "eng": "since"}, {"lesson": 35, "heb": "היה", "eng": "was"}, {"lesson": 35, "heb": "עבר", "eng": "passed"}, {"lesson": 35, "heb": "שבוע שעבר", "eng": "the week that passed, last week"}, {"lesson": 35, "heb": "כוונה", "eng": "intent, meaning"}, {"lesson": 35, "heb": "מפחיד", "eng": "scary"}, {"lesson": 35, "heb": "אמור", "eng": "supposed to"}, {"lesson": 35, "heb": "טס", "eng": "flew"}, {"lesson": 35, "heb": "לקום", "eng": "to wake up"}, {"lesson": 35, "heb": "לטוס", "eng": "to fly"}, {"lesson": 35, "heb": "תקף", "eng": "attacked"}, {"lesson": 35, "heb": "סופ\"ש", "eng": "weekend"}, {"lesson": 36, "heb": "הייתי צריך", "eng": "needed |"}, {"lesson": 36, "heb": "תודה לאל", "eng": "thank god"}, {"lesson": 36, "heb": "תסביר", "eng": "explain"}, {"lesson": 36, "heb": "הסביר", "eng": "explained"}, {"lesson": 36, "heb": "זקן", "eng": "old"}, {"lesson": 36, "heb": "שחרור", "eng": "freedom"}, {"lesson": 36, "heb": "שחרר", "eng": "freed"}, {"lesson": 36, "heb": "הייל", "eng": "soldier"}, {"lesson": 36, "heb": "היילת", "eng": "soldier (f"}, {"lesson": 36, "heb": "איטליה", "eng": "italy"}, {"lesson": 36, "heb": "איזור", "eng": "area"}, {"lesson": 36, "heb": "המשיך", "eng": "continued"}, {"lesson": 36, "heb": "תוכנית", "eng": "plans"}, {"lesson": 36, "heb": "חפר", "eng": "dug"}, {"lesson": 36, "heb": "חופר", "eng": "digging, talking a lot"}, {"lesson": 36, "heb": "תרבות", "eng": "culture"}, {"lesson": 36, "heb": "לבקר", "eng": "to visit"}, {"lesson": 36, "heb": "ביקר", "eng": "visited"}, {"lesson": 36, "heb": "סרט (סרטים", "eng": "movies"}, {"lesson": 37, "heb": "כפתור", "eng": "BUTTON"}, {"lesson": 37, "heb": "מחכה", "eng": "WAITING"}, {"lesson": 37, "heb": "שבר", "eng": "BROKE"}, {"lesson": 37, "heb": "גינה", "eng": "park"}, {"lesson": 37, "heb": "חלום", "eng": "dream"}, {"lesson": 37, "heb": "מפורסם", "eng": "famous"}, {"lesson": 37, "heb": "שחקן כדורגל מפורסם", "eng": "famous football player"}, {"lesson": 37, "heb": "עד", "eng": "UNTIL"}, {"lesson": 37, "heb": "עד מתי", "eng": "UNTIL WHEN"}, {"lesson": 37, "heb": "אני אצלו", "eng": "Im at his"}, {"lesson": 37, "heb": "אני אצל אדם", "eng": "Im at Adam's"}, {"lesson": 37, "heb": "היה", "eng": "WAS"}, {"lesson": 37, "heb": "ביקר", "eng": "VISTITED"}, {"lesson": 37, "heb": "אתה הולך לסבול", "eng": "you are going to suffer"}, {"lesson": 37, "heb": "כיתה", "eng": "classroom"}, {"lesson": 37, "heb": "חלון", "eng": "window"}, {"lesson": 37, "heb": "תמסור לו שלום", "eng": "PASS ON HELLO"}, {"lesson": 37, "heb": "תמסור הזרה", "eng": "SEND IT IN RETURN"}, {"lesson": 37, "heb": "בא לי", "eng": "WANT |"}, {"lesson": 37, "heb": "בא לך", "eng": "U WANT ספ"}, {"lesson": 37, "heb": "לא בא לי", "eng": "DONT WANT |"}, {"lesson": 37, "heb": "אחר כך", "eng": "AFTER THAT"}, {"lesson": 37, "heb": "בטח", "eng": "OF COURSE"}, {"lesson": 37, "heb": "כנראה", "eng": "PROBABLY"}, {"lesson": 37, "heb": "אפילו", "eng": "EVEN"}, {"lesson": 37, "heb": "בוא נתחיל", "eng": "LETS BEGIN"}, {"lesson": 37, "heb": "בוא נלך", "eng": "LETS GO"}, {"lesson": 37, "heb": "בוא נקוה", "eng": "LETS HOPE SO"}, {"lesson": 37, "heb": "מסיבה", "eng": "PARTY"}, {"lesson": 37, "heb": "הופשה", "eng": "HOLIDAY"}, {"lesson": 37, "heb": "מתנה", "eng": "PRESENT"}, {"lesson": 37, "heb": "איש", "eng": "PERSON"}, {"lesson": 37, "heb": "אישה", "eng": "WOMAN"}, {"lesson": 38, "heb": "זה לא כל כך חשוב", "eng": "ITS NOT THAT IMPORTANT"}, {"lesson": 38, "heb": "הגיוני", "eng": "MAKES SENSE"}, {"lesson": 39, "heb": "לקך", "eng": "LESSON"}, {"lesson": 39, "heb": "הספיק", "eng": "MANAGED (TIME"}, {"lesson": 39, "heb": "מתסכל", "eng": "FRUSTRATING"}, {"lesson": 39, "heb": "תהליך", "eng": "PROCESS"}, {"lesson": 39, "heb": "התביש", "eng": "WAS SHY"}, {"lesson": 39, "heb": "ביישן", "eng": "SOMEONE WHOIS SKY"}, {"lesson": 39, "heb": "מעט", "eng": "ALITTLE"}, {"lesson": 39, "heb": "הביא", "eng": "BROUGHT"}, {"lesson": 39, "heb": "כדי", "eng": "SO THAT"}, {"lesson": 39, "heb": "לבד", "eng": "ALONE"}, {"lesson": 39, "heb": "חשוב", "eng": "IMPORTANT"}, {"lesson": 39, "heb": "כל כך", "eng": "SO"}, {"lesson": 40, "heb": "הימר", "eng": "GAMBLED"}, {"lesson": 40, "heb": "מהמר", "eng": "GAMBLING ,GAMBLER"}, {"lesson": 40, "heb": "צוחק", "eng": "JOKING"}, {"lesson": 40, "heb": "הדליק", "eng": "אס TURNED"}, {"lesson": 40, "heb": "לי", "eng": "GIVE ME \\ LET ME"}, {"lesson": 40, "heb": "מה יש", "eng": "WHATS WITH HIM"}, {"lesson": 40, "heb": "מה יש לך", "eng": "WHATS YOUR PROBLEM"}, {"lesson": 40, "heb": "לאחרונה", "eng": "RECENTLY"}, {"lesson": 40, "heb": "חטיף", "eng": "BAMBA) (BISLI) SNACKS"}, {"lesson": 40, "heb": "שקם", "eng": "ARMY TUCK SHOP"}, {"lesson": 40, "heb": "נחמד", "eng": "NICE"}, {"lesson": 40, "heb": "נתן", "eng": "GAVE"}, {"lesson": 40, "heb": "נותן", "eng": "GIVING"}, {"lesson": 40, "heb": "כדורסל", "eng": "BASKETBALL"}, {"lesson": 40, "heb": "תלוי", "eng": "DEPENDS"}, {"lesson": 40, "heb": "עדיין", "eng": "STILL"}, {"lesson": 40, "heb": "אין ספק", "eng": "NO DOUBT"}, {"lesson": 40, "heb": "תָּלוּי", "eng": "DEPENDS"}, {"lesson": 41, "heb": "סיוט", "eng": "NIGHTMARE"}, {"lesson": 41, "heb": "בה לי", "eng": "| WANT"}, {"lesson": 41, "heb": "הזמן", "eng": "ITS ABOUT TIME"}, {"lesson": 41, "heb": "עמוק", "eng": "DEEP"}, {"lesson": 41, "heb": "הצביע", "eng": "VOTED"}, {"lesson": 41, "heb": "צבע", "eng": "COLOUR"}, {"lesson": 41, "heb": "בחר", "eng": "CHOSE"}, {"lesson": 41, "heb": "מלחמה", "eng": "WAR"}, {"lesson": 41, "heb": "השפיע", "eng": "AFFECTED"}, {"lesson": 41, "heb": "גרם ל", "eng": "MADE"}, {"lesson": 41, "heb": "בזמן", "eng": "DURING"}, {"lesson": 41, "heb": "בגלל", "eng": "BECAUSE"}, {"lesson": 41, "heb": "משטרה", "eng": "POLICE"}, {"lesson": 41, "heb": "שוטר", "eng": "POLICEMAN"}, {"lesson": 41, "heb": "תייר", "eng": "TOURIST"}, {"lesson": 41, "heb": "המשיך", "eng": "CONTINUED"}, {"lesson": 41, "heb": "רכב", "eng": "VEHICLE"}, {"lesson": 41, "heb": "כתובת", "eng": "ADDRESS"}, {"lesson": 41, "heb": "מבולבל", "eng": "CONFUSED"}, {"lesson": 42, "heb": "לארץ", "eng": "ABROAD"}, {"lesson": 42, "heb": "נמאס", "eng": "TIRED OF"}, {"lesson": 42, "heb": "דיבור", "eng": "SPEAKING"}, {"lesson": 42, "heb": "זרם", "eng": "FLOWED"}, {"lesson": 42, "heb": "לזרום", "eng": "TO FLOW"}, {"lesson": 42, "heb": "ד", "eng": "FLOW WITH תזרום"}, {"lesson": 42, "heb": "אל תדאג", "eng": "DONT WORRY"}, {"lesson": 42, "heb": "הביא", "eng": "BROUGHT"}, {"lesson": 42, "heb": "ארנק", "eng": "WALLET"}, {"lesson": 42, "heb": "מפחד(ת", "eng": "SCARED"}, {"lesson": 42, "heb": "חתונה", "eng": "WEDDING"}, {"lesson": 42, "heb": "חתן", "eng": "GROOM"}, {"lesson": 42, "heb": "התחתן", "eng": "GOT MARRIED"}, {"lesson": 42, "heb": "עבר", "eng": "PASSED"}, {"lesson": 42, "heb": "ככה", "eng": "SO ,THAT"}, {"lesson": 42, "heb": "נפל", "eng": "FELL"}, {"lesson": 42, "heb": "יפול", "eng": "WILL FALL"}, {"lesson": 42, "heb": "הצטרף", "eng": "HITPAEL) JOINED"}, {"lesson": 42, "heb": "קניות", "eng": "SHOPPING"}, {"lesson": 42, "heb": "נושא  נושאים", "eng": "TOPIC ,SUBJECT"}, {"lesson": 42, "heb": "כל מני", "eng": "ALL SORTS"}, {"lesson": 42, "heb": "חיפש", "eng": "LOOKED FOR ,SEARCHED"}, {"lesson": 42, "heb": "מתנה", "eng": "GIFT"}, {"lesson": 43, "heb": "זכר", "eng": "REMEMBERED"}, {"lesson": 43, "heb": "כנות", "eng": "GENUINE BEING"}, {"lesson": 43, "heb": "מצחיק", "eng": "FUNNY"}, {"lesson": 43, "heb": "צחק", "eng": "LAUGHED"}, {"lesson": 43, "heb": "נחמד", "eng": "NICE"}, {"lesson": 43, "heb": "תוב לב", "eng": "GOOD HEARTED"}, {"lesson": 43, "heb": "תמיד", "eng": "ALWAYS"}, {"lesson": 43, "heb": "אף פעם לא", "eng": "NEVER"}, {"lesson": 43, "heb": "מושלם", "eng": "PERFECT"}, {"lesson": 43, "heb": "הצטרף", "eng": "JOINED"}, {"lesson": 43, "heb": "יותר מ", "eng": "MORE THAN"}, {"lesson": 43, "heb": "מ", "eng": "LESS THAN"}, {"lesson": 43, "heb": "הכי", "eng": "THE MOST"}, {"lesson": 43, "heb": "גבוה", "eng": "TALL"}, {"lesson": 43, "heb": "ממני", "eng": "MYSELF"}, {"lesson": 43, "heb": "ממך", "eng": "FROM YOU MALE"}, {"lesson": 43, "heb": "ממר", "eng": "FROM YOU FEMALE"}, {"lesson": 43, "heb": "ממנה", "eng": "THAN US"}, {"lesson": 43, "heb": "מאיתנו", "eng": "FROM US"}, {"lesson": 43, "heb": "מכם", "eng": "FROM YOU GUYS"}, {"lesson": 43, "heb": "מהם", "eng": "FROM THEM"}, {"lesson": 43, "heb": "הפסיק", "eng": "WORKED"}, {"lesson": 43, "heb": "בעיה", "eng": "PROBLEM"}, {"lesson": 43, "heb": "קמצן", "eng": "CHEAPSKATE"}, {"lesson": 43, "heb": "לעבור", "eng": "TO MOVE"}, {"lesson": 43, "heb": "החליט", "eng": "DECIDED"}, {"lesson": 43, "heb": "לב", "eng": "HE NOTICES"}, {"lesson": 43, "heb": "ניצח", "eng": "WON"}, {"lesson": 43, "heb": "הפסיד", "eng": "LOST"}, {"lesson": 43, "heb": "תיקו", "eng": "EQUAL"}, {"lesson": 43, "heb": "מול", "eng": "IN FRONT OF\\AGAINST"}, {"lesson": 43, "heb": "חתיך", "eng": "GOOD LOOKING"}, {"lesson": 43, "heb": "פצצה", "eng": "BOMB"}, {"lesson": 43, "heb": "חרא", "eng": "SHIT"}, {"lesson": 43, "heb": "חנה", "eng": "PARKED"}, {"lesson": 43, "heb": "הניה", "eng": "PARKING SPOT"}, {"lesson": 43, "heb": "לעשן", "eng": "TO SMOKE"}, {"lesson": 43, "heb": "נראה לי", "eng": "IT LOOK AS SO"}, {"lesson": 43, "heb": "הסכים", "eng": "AGREED"}, {"lesson": 43, "heb": "צודק", "eng": "CORRECT"}, {"lesson": 43, "heb": "חורף", "eng": "WINTER"}, {"lesson": 43, "heb": "צרפת", "eng": "FRANCE"}, {"lesson": 43, "heb": "הופעה", "eng": "SHOW"}, {"lesson": 43, "heb": "אגדה", "eng": "LEGEND"}, {"lesson": 43, "heb": "התרגל", "eng": "GOT USED TO"}, {"lesson": 43, "heb": "בזכות", "eng": "THANKS TO"}, {"lesson": 43, "heb": "עייף", "eng": "TIRED"}, {"lesson": 43, "heb": "פקק", "eng": "TRAFFIC JAM"}, {"lesson": 43, "heb": "איחר", "eng": "WAS LATE"}, {"lesson": 43, "heb": "רעב", "eng": "HUNGRY"}, {"lesson": 43, "heb": "פספס", "eng": "MISSED"}, {"lesson": 43, "heb": "ניסה", "eng": "TRIED"}, {"lesson": 43, "heb": "לנסות", "eng": "TO TRY"}, {"lesson": 43, "heb": "חכם", "eng": "SMART"}, {"lesson": 43, "heb": "מיוחד", "eng": "SPECIAL"}, {"lesson": 43, "heb": "כדי", "eng": "WORTH"}, {"lesson": 43, "heb": "מקודם", "eng": "EARLIER"}, {"lesson": 43, "heb": "חלוך חזור", "eng": "BACK AND FORTH"}, {"lesson": 44, "heb": "קרה", "eng": "HAPPENED"}, {"lesson": 44, "heb": "אמיתי", "eng": "REAL"}, {"lesson": 44, "heb": "אמת", "eng": "TRUTH"}, {"lesson": 44, "heb": "נכנס", "eng": "entered"}, {"lesson": 44, "heb": "נהנה", "eng": "ENJOYED"}, {"lesson": 44, "heb": "להמש\"ך", "eng": "TO CONTINUE"}, {"lesson": 44, "heb": "די", "eng": "pretty, some what"}, {"lesson": 44, "heb": "מלון", "eng": "HOTEL"}, {"lesson": 44, "heb": "בילה", "eng": "spent time"}, {"lesson": 44, "heb": "אותו הדבר", "eng": "same thing"}, {"lesson": 44, "heb": "סיבה", "eng": "REASON"}, {"lesson": 44, "heb": "זבל", "eng": "TRASH"}, {"lesson": 44, "heb": "שגרה", "eng": "ROUTINE"}, {"lesson": 44, "heb": "הסתובב", "eng": "WENT AROUND"}, {"lesson": 44, "heb": "סיבוב", "eng": "CIRCLE"}, {"lesson": 44, "heb": "צפון", "eng": "north"}, {"lesson": 44, "heb": "מערב", "eng": "west"}, {"lesson": 44, "heb": "מזרח", "eng": "east"}, {"lesson": 44, "heb": "קרוב", "eng": "CLOSE"}, {"lesson": 44, "heb": "רחוק", "eng": "FAR"}, {"lesson": 44, "heb": "אין סיכוי", "eng": "סח chance, סח shot"}, {"lesson": 44, "heb": "מחק", "eng": "deleted"}, {"lesson": 44, "heb": "עדיין", "eng": "still"}, {"lesson": 44, "heb": "לכו תזדיינו", "eng": "go fuck yourselves"}, {"lesson": 44, "heb": "נשאר", "eng": "STAYED"}, {"lesson": 44, "heb": "סגל", "eng": "CLOSED"}, {"lesson": 44, "heb": "לבד", "eng": "ALONE"}, {"lesson": 44, "heb": "נולד", "eng": "BORN IN"}, {"lesson": 44, "heb": "ב", "eng": "Words which begin are usually passive"}, {"lesson": 45, "heb": "צעק", "eng": "SCREAMED/YELLED"}, {"lesson": 45, "heb": "התפחח", "eng": "PRAYER"}, {"lesson": 45, "heb": "מסגד", "eng": "MOSQUE"}, {"lesson": 45, "heb": "עדיין", "eng": "STILL"}, {"lesson": 45, "heb": "שווה", "eng": "WORTH IT"}, {"lesson": 45, "heb": "בכוונה", "eng": "ON PURPOSE"}, {"lesson": 45, "heb": "לצחצח שיניים", "eng": "BRUSH YOUR TEETH סד"}, {"lesson": 45, "heb": "הכין", "eng": "TO MAKE"}, {"lesson": 45, "heb": "ממשיק", "eng": "CONTINUING"}, {"lesson": 45, "heb": "שגרה", "eng": "ROUTINE"}, {"lesson": 45, "heb": "אחר כך", "eng": "AFTER THAT"}, {"lesson": 45, "heb": "גינה", "eng": "GARDEN"}, {"lesson": 45, "heb": "חורף", "eng": "WINTER"}, {"lesson": 45, "heb": "סרט", "eng": "MOVIE"}, {"lesson": 45, "heb": "סרטון", "eng": "VIDEO"}, {"lesson": 45, "heb": "מילה אחת", "eng": "ONE WORD"}, {"lesson": 45, "heb": "ערוץ", "eng": "CHANNEL"}, {"lesson": 45, "heb": "הראה", "eng": "SHOWED"}, {"lesson": 45, "heb": "בדרך כלל", "eng": "USUALLY"}, {"lesson": 45, "heb": "שעון מעורר", "eng": "ALARM"}, {"lesson": 45, "heb": "שוטף", "eng": "WASH"}, {"lesson": 45, "heb": "לשוטף", "eng": "TO WASH"}, {"lesson": 45, "heb": "פנים", "eng": "FACE"}, {"lesson": 45, "heb": "קודם כל", "eng": "FIRST OFF"}, {"lesson": 45, "heb": "רגוע", "eng": "RELAXED"}, {"lesson": 45, "heb": "ברגוע", "eng": "RELAXED/SLOWLY"}, {"lesson": 45, "heb": "הורההורים", "eng": "PARENTS/PARENT"}, {"lesson": 46, "heb": "תיירים", "eng": "TOURIST"}, {"lesson": 46, "heb": "אחר", "eng": "DIFFERENT"}, {"lesson": 46, "heb": "רחוק מ", "eng": "FAR FROM"}, {"lesson": 46, "heb": "אווירה", "eng": "AMBIENCE/VIBE"}, {"lesson": 46, "heb": "מאז", "eng": "SINCE"}, {"lesson": 46, "heb": "גמר", "eng": "FINAL"}, {"lesson": 46, "heb": "חצי גמר", "eng": "SEMI FINAL"}, {"lesson": 46, "heb": "ספרד", "eng": "SPAIN"}, {"lesson": 46, "heb": "חיה", "eng": "MONSTER / ANIMAL"}, {"lesson": 46, "heb": "חרא", "eng": "SHIT/TRASH"}, {"lesson": 46, "heb": "חוק", "eng": "LAW"}, {"lesson": 46, "heb": "ממשלה", "eng": "GOVERNMENT"}, {"lesson": 46, "heb": "הסכם", "eng": "AGREEMENT"}, {"lesson": 46, "heb": "מסכים", "eng": "| AGREE"}, {"lesson": 46, "heb": "החליף", "eng": "CHANGED"}, {"lesson": 46, "heb": "של", "eng": "KIND OF"}, {"lesson": 46, "heb": "ארנק", "eng": "WALLET"}, {"lesson": 46, "heb": "תלוי", "eng": "DEPENDS"}, {"lesson": 46, "heb": "כנראה", "eng": "MOST LIKELY"}, {"lesson": 46, "heb": "רב איתו", "eng": "FIGHT WITH HIM"}, {"lesson": 46, "heb": "שכן", "eng": "NEIGHBOUR"}, {"lesson": 46, "heb": "רעש", "eng": "NOISE"}, {"lesson": 46, "heb": "התקשר", "eng": "PHONES / CALLED"}, {"lesson": 46, "heb": "משטרה", "eng": "POLICE"}, {"lesson": 46, "heb": "חזיר", "eng": "PIG"}, {"lesson": 46, "heb": "להביא", "eng": "TO BRING"}, {"lesson": 46, "heb": "תור", "eng": "APPOINTMENT"}, {"lesson": 46, "heb": "לקבוע", "eng": "TO MAKE AN ARRANGEMENT"}, {"lesson": 46, "heb": "שלישי", "eng": "TUESDAY"}, {"lesson": 46, "heb": "דחוף", "eng": "URGENT"}, {"lesson": 46, "heb": "כמה זמן", "eng": "MUCH HOW TIME"}, {"lesson": 46, "heb": "בין", "eng": "BETWEEN"}, {"lesson": 47, "heb": "חום", "eng": "BROWN"}, {"lesson": 47, "heb": "סרטן", "eng": "CRAB/CANCER"}, {"lesson": 47, "heb": "לא חיה לי מוטביציה", "eng": "| DIDNT HAVE MOTIVATION"}, {"lesson": 47, "heb": "דבר שני", "eng": "SECOND THING"}, {"lesson": 47, "heb": "ניצח", "eng": "WON"}, {"lesson": 47, "heb": "חלק", "eng": "PART"}, {"lesson": 47, "heb": "תרבות", "eng": "CULTURE"}, {"lesson": 47, "heb": "גבוה", "eng": "TALL"}, {"lesson": 48, "heb": "מרוכז", "eng": "CONCENTRATED"}, {"lesson": 48, "heb": "סיכוי", "eng": "CHANCE"}, {"lesson": 48, "heb": "אין לך סיכוי", "eng": "YOU DONT HAVE A CHANCE"}, {"lesson": 48, "heb": "קפריסין", "eng": "CYPRUS"}, {"lesson": 48, "heb": "קבוע", "eng": "INDEFINITELY"}, {"lesson": 48, "heb": "תפקיד", "eng": "ROLE"}, {"lesson": 48, "heb": "סופי", "eng": "FINAL"}, {"lesson": 48, "heb": "קיוה", "eng": "HOPED"}, {"lesson": 48, "heb": "בינתיים", "eng": "MEANWHILE"}, {"lesson": 48, "heb": "אביב", "eng": "SPRING"}, {"lesson": 48, "heb": "סטב", "eng": "AUTUMN"}, {"lesson": 48, "heb": "חורף", "eng": "WINTER"}, {"lesson": 48, "heb": "שנייה", "eng": "SECOND"}, {"lesson": 48, "heb": "מחובר", "eng": "CONNECTED"}, {"lesson": 48, "heb": "מטען", "eng": "CHARGER"}, {"lesson": 48, "heb": "הסביר", "eng": "TO EXPLAIN"}, {"lesson": 48, "heb": "החליטו", "eng": "DECIDED"}, {"lesson": 48, "heb": "לתכנת", "eng": "TO PROGRAMME"}, {"lesson": 48, "heb": "איטי", "eng": "SLOW"}, {"lesson": 48, "heb": "ישן", "eng": "OLD/SLEEPING"}, {"lesson": 48, "heb": "להשתפר", "eng": "IMPROVE סד"}, {"lesson": 49, "heb": "רע", "eng": "BAD"}, {"lesson": 49, "heb": "הזמין", "eng": "INVITED"}, {"lesson": 49, "heb": "במעט", "eng": "ALMOST/NEARLY"}, {"lesson": 49, "heb": "הדליק", "eng": "אס TURNED"}, {"lesson": 49, "heb": "דלק", "eng": "FUEL"}, {"lesson": 49, "heb": "גיוס", "eng": "CONSCRIPTION"}, {"lesson": 49, "heb": "פרק", "eng": "EPISODE"}, {"lesson": 49, "heb": "בדרק בלל", "eng": "USUALLY"}, {"lesson": 49, "heb": "בושא", "eng": "SUBJECT"}, {"lesson": 49, "heb": "נושאים", "eng": "SUBJECTS"}, {"lesson": 49, "heb": "למשל  לדגמה", "eng": "FOR EXAMPLE"}, {"lesson": 49, "heb": "משפט", "eng": "SENTENCE"}, {"lesson": 49, "heb": "אמת", "eng": "TRUTH"}, {"lesson": 49, "heb": "האמת היא", "eng": "THE TRUTH HER"}, {"lesson": 49, "heb": "אחרת", "eng": "DIFFERENTLY"}, {"lesson": 49, "heb": "אחר", "eng": "DIFFERENT"}, {"lesson": 49, "heb": "במובן", "eng": "OF COURSE"}, {"lesson": 49, "heb": "הקש'ב", "eng": "LISTENED"}, {"lesson": 49, "heb": "מנסה", "eng": "TRY"}, {"lesson": 49, "heb": "ניסה", "eng": "TRIED"}, {"lesson": 49, "heb": "אי אפשר", "eng": "NOT POSSIBLE"}, {"lesson": 49, "heb": "עד ש", "eng": "UNTIL THAT"}, {"lesson": 49, "heb": "הדשות", "eng": "NEWS"}, {"lesson": 49, "heb": "בטוח", "eng": "CERTAIN/SURE"}, {"lesson": 50, "heb": "מזמן", "eng": "FROM A LONG TIME"}, {"lesson": 50, "heb": "עד", "eng": "UNTIL"}, {"lesson": 50, "heb": "אחר", "eng": "DIFFERENT"}, {"lesson": 50, "heb": "לא קשור", "eng": "NOT RELATED"}, {"lesson": 50, "heb": "מתטים", "eng": "FITTING"}, {"lesson": 50, "heb": "עניין", "eng": "MATTER"}, {"lesson": 50, "heb": "בעצם", "eng": "ESSENTIALLY"}, {"lesson": 50, "heb": "פסיסי", "eng": "BASIC"}, {"lesson": 50, "heb": "השתמש", "eng": "USED"}, {"lesson": 50, "heb": "הזדמנות", "eng": "OPPORTUNITY"}, {"lesson": 50, "heb": "עוד", "eng": "IN A BIT"}, {"lesson": 50, "heb": "די", "eng": "PRETTY/FAIRLY"}, {"lesson": 50, "heb": "בסופו של דבר", "eng": "END OF THEN DAY"}, {"lesson": 50, "heb": "נראת", "eng": "SEEN"}, {"lesson": 50, "heb": "נקודת", "eng": "POINTS OF VIEW"}, {"lesson": 50, "heb": "חלה", "eng": "PART"}, {"lesson": 50, "heb": "אחורה", "eng": "BACKWARD"}, {"lesson": 50, "heb": "הקשר", "eng": "CONTEXT"}, {"lesson": 50, "heb": "חיילים", "eng": "SOLDIERS"}]
+;
+
+const STORAGE_KEY = 'hebrew-vocab-progress-v1';
+const DAY = 24 * 60 * 60 * 1000;
+const INTERVALS = [0, 1, 2, 4, 8, 16, 30]; // days, by box level
+
+// --- Storage backend: prefer Claude's persistent window.storage API,
+// fall back to plain localStorage so this still works as a standalone
+// file opened directly in a phone/desktop browser. ---
+const Storage = {
+  mode: null, // 'native' | 'local' | 'none'
+  async detect() {
+    if (typeof window !== 'undefined' && window.storage && typeof window.storage.get === 'function') {
+      this.mode = 'native';
+      return;
+    }
+    try {
+      const testKey = '__hv_test__';
+      window.localStorage.setItem(testKey, '1');
+      window.localStorage.removeItem(testKey);
+      this.mode = 'local';
+    } catch (e) {
+      this.mode = 'none';
+    }
+  },
+  async get(key) {
+    if (this.mode === 'native') {
+      try {
+        const res = await window.storage.get(key, false);
+        return res ? res.value : null;
+      } catch (e) {
+        return null; // key not present yet
+      }
+    }
+    if (this.mode === 'local') {
+      try { return window.localStorage.getItem(key); } catch (e) { return null; }
+    }
+    return null;
+  },
+  async set(key, value) {
+    if (this.mode === 'native') {
+      try {
+        const res = await window.storage.set(key, value, false);
+        return !!res;
+      } catch (e) {
+        return false;
+      }
+    }
+    if (this.mode === 'local') {
+      try { window.localStorage.setItem(key, value); return true; } catch (e) { return false; }
+    }
+    return false;
+  }
+};
+
+let progress = {}; // id -> {box, dueAt}
+let history = []; // append-only log: {ts, id, heb, eng, lesson, result}
+const HISTORY_KEY = 'hebrew-vocab-history-v1';
+const HISTORY_CAP = 400;
+let historyFilter = 'all';
+
+// --- Word data model ---
+// baseCards: the original imported vocab, immutable.
+// edits: id -> {heb?, eng?, lesson?, deleted?} — user corrections/deletions layered on top.
+// customCards: words the user added themselves (Quick Add / Bulk Import).
+const baseCards = VOCAB.map((v, i) => ({ id: 'c' + i, lesson: v.lesson, heb: v.heb, eng: v.eng }));
+let edits = {};
+let customCards = [];
+const EDITS_KEY = 'hebrew-vocab-edits-v1';
+const CUSTOM_KEY = 'hebrew-vocab-custom-v1';
+
+function computeCards() {
+  const out = [];
+  baseCards.forEach((c) => {
+    const e = edits[c.id];
+    if (e && e.deleted) return;
+    out.push(e ? { ...c, ...e } : c);
+  });
+  customCards.forEach((c) => {
+    const e = edits[c.id];
+    if (e && e.deleted) return;
+    out.push(e ? { ...c, ...e } : c);
+  });
+  return out;
+}
+
+function lessonLabel(n) {
+  return n === 0 ? 'Custom' : ('Lesson ' + n);
+}
+
+let cards = computeCards();
+let lessons = Array.from(new Set(cards.map(c => c.lesson))).sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+let currentFilter = 'all';
+let currentDirection = 'eng2heb';
+let queue = [];
+let currentCard = null;
+let revealed = false;
+let editingCard = false;
+let effectiveDirection = 'heb2eng';
+const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+let hebrewVoice = null;
+
+function pickHebrewVoice() {
+  if (!speechSupported) return;
+  const voices = window.speechSynthesis.getVoices();
+  hebrewVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('he')) || null;
+}
+if (speechSupported) {
+  pickHebrewVoice();
+  window.speechSynthesis.onvoiceschanged = pickHebrewVoice;
+}
+
+function speakCurrentWord() {
+  if (!speechSupported || !currentCard) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(currentCard.heb);
+    utter.lang = 'he-IL';
+    if (hebrewVoice) utter.voice = hebrewVoice;
+    window.speechSynthesis.speak(utter);
+  } catch (e) {
+    // speech not available on this device — fail silently
+  }
+}
+
+const el = (id) => document.getElementById(id);
+
+function populateLessonFilter() {
+  const sel = el('lessonFilter');
+  const prevValue = sel.value || 'all';
+  sel.innerHTML = '<option value="all">All lessons</option>' +
+    lessons.map(l => {
+      const count = cards.filter(c => c.lesson === l).length;
+      return `<option value="${l}">${escapeHtml(lessonLabel(l))} (${count})</option>`;
+    }).join('');
+  const stillValid = prevValue === 'all' || lessons.some(l => String(l) === prevValue);
+  sel.value = stillValid ? prevValue : 'all';
+  currentFilter = sel.value;
+}
+
+function setSaveIndicator(state) {
+  const ind = el('saveIndicator');
+  if (state === 'saving') {
+    ind.textContent = 'Saving…';
+    ind.className = 'save-indicator';
+  } else if (state === 'saved') {
+    const label = Storage.mode === 'native' ? 'Progress saved' : 'Progress saved on this device';
+    ind.textContent = label;
+    ind.className = 'save-indicator saved';
+  } else if (state === 'error') {
+    ind.textContent = 'Could not save progress — it may not persist after you close this.';
+    ind.className = 'save-indicator';
+  } else if (state === 'none') {
+    ind.textContent = 'This browser blocked storage — progress won\'t be saved this session.';
+    ind.className = 'save-indicator';
+  }
+}
+
+async function loadProgress() {
+  await Storage.detect();
+  try {
+    const raw = await Storage.get(STORAGE_KEY);
+    progress = raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    progress = {};
+  }
+  if (Storage.mode === 'none') setSaveIndicator('none');
+}
+
+let saveTimer = null;
+async function saveProgress() {
+  setSaveIndicator('saving');
+  const ok = await Storage.set(STORAGE_KEY, JSON.stringify(progress));
+  if (ok) {
+    setSaveIndicator('saved');
+  } else if (Storage.mode !== 'none') {
+    setSaveIndicator('error');
+  }
+}
+
+async function loadHistory() {
+  try {
+    const raw = await Storage.get(HISTORY_KEY);
+    history = raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    history = [];
+  }
+}
+
+async function saveHistory() {
+  if (history.length > HISTORY_CAP) {
+    history = history.slice(history.length - HISTORY_CAP);
+  }
+  try {
+    await Storage.set(HISTORY_KEY, JSON.stringify(history));
+  } catch (e) {
+    // non-critical — history is a convenience log, not core progress
+  }
+}
+
+async function loadWordEdits() {
+  try {
+    const raw = await Storage.get(EDITS_KEY);
+    edits = raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    edits = {};
+  }
+  try {
+    const raw2 = await Storage.get(CUSTOM_KEY);
+    customCards = raw2 ? JSON.parse(raw2) : [];
+  } catch (e) {
+    customCards = [];
+  }
+}
+
+// Writes a key, then reads it straight back and compares — Storage.set()
+// resolving isn't proof the write actually stuck, so this catches silent
+// failures instead of trusting the call blindly.
+async function verifiedSave(key, value) {
+  try {
+    await Storage.set(key, value);
+    const readBack = await Storage.get(key);
+    return readBack === value;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function saveEdits() {
+  return verifiedSave(EDITS_KEY, JSON.stringify(edits));
+}
+
+async function saveCustomCards() {
+  return verifiedSave(CUSTOM_KEY, JSON.stringify(customCards));
+}
+
+function showManageSaveStatus(ok) {
+  const statusEl = el('manageSaveStatus');
+  if (!statusEl) return;
+  if (ok) {
+    statusEl.textContent = Storage.mode === 'native' ? 'Saved' : 'Saved on this device';
+    statusEl.className = 'manage-save-status saved';
+  } else {
+    statusEl.textContent = '⚠️ This change did not save — it may be lost if you close the app. Try again, or check your connection.';
+    statusEl.className = 'manage-save-status error';
+  }
+}
+
+function makeCustomId() {
+  return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function dupeKey(heb, eng) {
+  return heb.trim() + '\u241F' + eng.trim().toLowerCase();
+}
+
+// Looks across the whole active deck (base + custom) for an identical
+// heb+eng pair, regardless of which lesson it's tagged under.
+function findDuplicateCard(heb, eng, excludeId) {
+  const key = dupeKey(heb, eng);
+  return cards.find(c => c.id !== excludeId && dupeKey(c.heb, c.eng) === key) || null;
+}
+
+// One-time cleanup: removes exact-duplicate custom words (same Hebrew +
+// English, e.g. from a lesson accidentally imported twice) and saves the
+// cleaned-up list. Runs once at startup; a no-op once there's nothing to clean.
+async function dedupeCustomCardsOnLoad() {
+  const seen = new Set();
+  const deduped = [];
+  let removed = 0;
+  customCards.forEach((c) => {
+    const key = dupeKey(c.heb, c.eng);
+    if (seen.has(key)) {
+      removed++;
+    } else {
+      seen.add(key);
+      deduped.push(c);
+    }
+  });
+  if (removed > 0) {
+    customCards = deduped;
+    await saveCustomCards();
+  }
+  return removed;
+}
+
+// Recomputes the active word pool after an add/edit/delete/import, and keeps
+// the UI (lesson filter, current card, queue) consistent with the new data.
+function rebuildCardPool() {
+  cards = computeCards();
+  lessons = Array.from(new Set(cards.map(c => c.lesson))).sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+  populateLessonFilter();
+  queue = queue.filter(qc => cards.some(c => c.id === qc.id));
+  if (currentCard) {
+    const stillThere = cards.find(c => c.id === currentCard.id);
+    if (stillThere) {
+      currentCard = stillThere;
+    } else {
+      currentCard = null;
+    }
+  }
+  updateStats();
+}
+
+function logHistoryEntry(card, result) {
+  history.push({ ts: Date.now(), id: card.id, heb: card.heb, eng: card.eng, lesson: card.lesson, result });
+}
+
+function getCardById(id) {
+  return cards.find(c => c.id === id) || null;
+}
+
+function formatHistoryDayLabel(ts) {
+  const d = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const sameDay = (a, b) => a.toDateString() === b.toDateString();
+  if (sameDay(d, today)) return 'Today';
+  if (sameDay(d, yesterday)) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function formatHistoryTime(ts) {
+  return new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+function renderHistory() {
+  const listEl = el('historyList');
+  const filtered = historyFilter === 'all' ? history : history.filter(h => h.result === historyFilter);
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="history-empty">No study history yet — start reviewing to build one up.</div>';
+    return;
+  }
+  const reversed = filtered.slice().reverse();
+  let html = '';
+  let lastDay = null;
+  reversed.forEach((h) => {
+    const dayLabel = formatHistoryDayLabel(h.ts);
+    if (dayLabel !== lastDay) {
+      html += `<div class="history-day-header">${escapeHtml(dayLabel)}</div>`;
+      lastDay = dayLabel;
+    }
+    html += `<div class="history-entry" data-id="${escapeHtml(h.id)}">
+      <div class="history-entry-word">
+        <div class="history-entry-heb">${escapeHtml(h.heb)}</div>
+        <div class="history-entry-eng">${escapeHtml(h.eng)} · Lesson ${h.lesson}</div>
+      </div>
+      <div class="history-entry-meta">
+        <span class="history-badge ${h.result}">${h.result}</span>
+        <span class="history-entry-time">${formatHistoryTime(h.ts)}</span>
+      </div>
+    </div>`;
+  });
+  listEl.innerHTML = html;
+}
+
+function openHistory() {
+  renderHistory();
+  el('historyOverlay').hidden = false;
+}
+
+function closeHistory() {
+  el('historyOverlay').hidden = true;
+}
+
+function getFilteredCards() {
+  if (currentFilter === 'all') return cards;
+  return cards.filter(c => String(c.lesson) === String(currentFilter));
+}
+
+function getCardState(id) {
+  return progress[id] || { box: 0, dueAt: 0 };
+}
+
+function updateStats() {
+  const filtered = getFilteredCards();
+  const now = Date.now();
+  let due = 0, learning = 0, mastered = 0;
+  filtered.forEach(c => {
+    const st = getCardState(c.id);
+    if (st.box >= 5) mastered++;
+    else if (st.box >= 1) learning++;
+    if (st.dueAt <= now) due++;
+  });
+  el('stat-due').textContent = due;
+  el('stat-learning').textContent = learning;
+  el('stat-mastered').textContent = mastered;
+  el('subtitle').textContent = `${filtered.length} words in view`;
+}
+
+let sessionTotal = 0;
+
+function buildQueue() {
+  const filtered = getFilteredCards();
+  const now = Date.now();
+  let due = filtered.filter(c => getCardState(c.id).dueAt <= now);
+  if (due.length === 0) due = filtered.slice(); // fallback: practice anyway
+  due.sort((a, b) => getCardState(a.id).box - getCardState(b.id).box);
+  for (let i = due.length - 1; i > 0; i--) {
+    if (Math.random() < 0.5) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [due[i], due[j]] = [due[j], due[i]];
+    }
+  }
+  queue = due;
+  sessionTotal = due.length;
+}
+
+function pickDirection() {
+  if (currentDirection === 'mixed') {
+    return Math.random() < 0.5 ? 'heb2eng' : 'eng2heb';
+  }
+  return currentDirection;
+}
+
+function showNextCard() {
+  editingCard = false;
+  if (queue.length === 0) buildQueue();
+  if (queue.length === 0) {
+    el('cardLesson').textContent = '';
+    el('cardFace').innerHTML = '<div class="eng" style="font-size:16px;color:var(--muted)">No words in this selection yet.</div>';
+    setButtons(false);
+    el('pealimWord').textContent = '';
+    el('pealimLink').setAttribute('href', 'https://www.pealim.com/search/');
+    el('pealimActions').hidden = true;
+    el('speakBtn').hidden = true;
+    el('sessionProgress').textContent = '';
+    return;
+  }
+  currentCard = queue.shift();
+  revealed = false;
+  effectiveDirection = pickDirection();
+  el('cardLesson').textContent = lessonLabel(currentCard.lesson);
+  renderFace();
+  setButtons(false);
+  updateSessionProgress();
+  if (speechSupported) el('speakBtn').hidden = false;
+}
+
+function updateSessionProgress() {
+  const remaining = queue.length + (currentCard ? 1 : 0);
+  const done = Math.max(0, sessionTotal - remaining);
+  if (sessionTotal > 0) {
+    el('sessionProgress').textContent = `${done} of ${sessionTotal} this session`;
+  } else {
+    el('sessionProgress').textContent = '';
+  }
+}
+
+// The Pealim link always points at the Hebrew word — that's a spoiler when
+// quizzing English→Hebrew, so it stays hidden until the card is revealed.
+function updatePealimLink() {
+  if (!currentCard) return;
+  if (!revealed) {
+    el('pealimActions').hidden = true;
+    return;
+  }
+  el('pealimLink').setAttribute('href', pealimUrl(currentCard.heb));
+  el('pealimWord').textContent = currentCard.heb;
+  updateCardStar();
+  el('pealimActions').hidden = false;
+}
+
+function renderFace() {
+  const face = el('cardFace');
+  if (!revealed) {
+    const promptText = effectiveDirection === 'heb2eng' ? currentCard.heb : currentCard.eng;
+    const isHeb = effectiveDirection === 'heb2eng';
+    face.innerHTML = `<div class="${isHeb ? 'heb' : 'eng'}">${escapeHtml(promptText)}</div>
+      <div class="hint">tap to reveal</div>`;
+  } else {
+    const answerText = effectiveDirection === 'heb2eng' ? currentCard.eng : currentCard.heb;
+    const promptText = effectiveDirection === 'heb2eng' ? currentCard.heb : currentCard.eng;
+    const isPromptHeb = effectiveDirection === 'heb2eng';
+    face.innerHTML = `<div class="${isPromptHeb ? 'heb' : 'eng'}" style="font-size:22px;opacity:0.55;margin-bottom:10px;">${escapeHtml(promptText)}</div>
+      <div class="${isPromptHeb ? 'eng' : 'heb'}">${escapeHtml(answerText)}</div>`;
+    setButtons(true);
+  }
+  updatePealimLink();
+}
+
+function openCardEdit() {
+  if (!currentCard) return;
+  editingCard = true;
+  const face = el('cardFace');
+  face.innerHTML = `
+    <div class="card-edit-form">
+      <input type="text" class="heb-input" id="cefHeb" value="${escapeHtml(currentCard.heb)}">
+      <div class="card-edit-form-row">
+        <input type="text" id="cefEng" value="${escapeHtml(currentCard.eng)}">
+        <input type="number" id="cefLesson" value="${currentCard.lesson}" style="max-width:70px;">
+      </div>
+      <p class="card-edit-status" id="cardEditStatus"></p>
+      <div class="card-edit-form-btns">
+        <button class="cef-cancel" id="cefCancel">Cancel</button>
+        <button class="cef-delete" id="cefDelete">Delete</button>
+        <button class="cef-save" id="cefSave">Save</button>
+      </div>
+    </div>`;
+  setButtons(false);
+  el('cefCancel').addEventListener('click', (e) => { e.stopPropagation(); closeCardEdit(); });
+  el('cefSave').addEventListener('click', (e) => { e.stopPropagation(); saveCardEdit(); });
+  el('cefDelete').addEventListener('click', (e) => { e.stopPropagation(); deleteCurrentCard(); });
+}
+
+function closeCardEdit() {
+  editingCard = false;
+  renderFace();
+}
+
+async function saveCardEdit() {
+  const heb = el('cefHeb').value.trim();
+  const eng = el('cefEng').value.trim();
+  const lessonVal = parseInt(el('cefLesson').value, 10);
+  if (!heb || !eng) {
+    alert('Both Hebrew and English are required.');
+    return;
+  }
+  const dupe = findDuplicateCard(heb, eng, currentCard.id);
+  if (dupe && !confirm(`"${heb}" (${eng}) already exists in ${lessonLabel(dupe.lesson)}. Save anyway?`)) return;
+  const lesson = isNaN(lessonVal) ? currentCard.lesson : lessonVal;
+  const statusEl = el('cardEditStatus');
+  if (statusEl) { statusEl.textContent = 'Saving…'; statusEl.className = 'card-edit-status'; }
+  applyEdit(currentCard.id, { heb, eng, lesson });
+  const ok = await saveEdits();
+  if (!ok) {
+    if (statusEl) {
+      statusEl.textContent = '⚠️ Could not save — check your connection and try again.';
+      statusEl.className = 'card-edit-status error';
+    }
+    return; // keep the edit form open so nothing is lost and the person can retry
+  }
+  rebuildCardPool();
+  editingCard = false;
+  if (currentCard) {
+    el('cardLesson').textContent = lessonLabel(currentCard.lesson);
+    renderFace();
+    updatePealimLink();
+  } else {
+    showNextCard();
+  }
+}
+
+async function deleteCurrentCard() {
+  if (!confirm('Remove this word from your deck? You can always add it back later.')) return;
+  applyEdit(currentCard.id, { deleted: true });
+  const ok = await saveEdits();
+  if (!ok) alert('⚠️ This word was removed from view, but the change could not be saved — it may come back next time you open the app.');
+  rebuildCardPool();
+  showNextCard();
+}
+
+function applyEdit(id, patch) {
+  edits[id] = { ...(edits[id] || {}), ...patch };
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function setButtons(enabled) {
+  el('btnAgain').disabled = !enabled;
+  el('btnHard').disabled = !enabled;
+  el('btnGood').disabled = !enabled;
+}
+
+async function grade(result) {
+  if (!currentCard || editingCard) return;
+  const st = getCardState(currentCard.id);
+  let box = st.box;
+  if (result === 'again') box = 0;
+  else if (result === 'hard') box = Math.max(0, box - 1);
+  else if (result === 'good') box = Math.min(INTERVALS.length - 1, box + 1);
+  const dueAt = Date.now() + INTERVALS[box] * DAY;
+  progress[currentCard.id] = { box, dueAt };
+  logHistoryEntry(currentCard, result);
+  updateStats();
+  showNextCard();
+  await saveProgress();
+  await saveHistory();
+}
+
+el('card').addEventListener('click', () => {
+  if (!currentCard || editingCard) return;
+  if (!revealed) {
+    revealed = true;
+    renderFace();
+  }
+});
+
+el('speakBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  speakCurrentWord();
+});
+
+el('cardEditBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!currentCard || editingCard) return;
+  openCardEdit();
+});
+
+// --- Swipe gestures (mobile): left = Again, right = Good. Only fires once the answer is revealed. ---
+let touchStartX = null, touchStartY = null;
+const SWIPE_THRESHOLD = 60;
+el('card').addEventListener('touchstart', (e) => {
+  const t = e.changedTouches[0];
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+}, { passive: true });
+el('card').addEventListener('touchend', (e) => {
+  if (touchStartX === null || !revealed || editingCard) { touchStartX = null; touchStartY = null; return; }
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStartX;
+  const dy = t.clientY - touchStartY;
+  touchStartX = null; touchStartY = null;
+  if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy)) return;
+  if (dx < 0) grade('again'); else grade('good');
+}, { passive: true });
+
+// --- Keyboard shortcuts (desktop): space to flip, 1/2/3 to grade ---
+document.addEventListener('keydown', (e) => {
+  const activeTag = document.activeElement && document.activeElement.tagName;
+  if (activeTag === 'SELECT' || activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+  if (!currentCard || editingCard) return;
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (!revealed) { revealed = true; renderFace(); }
+  } else if (revealed && e.key === '1') {
+    grade('again');
+  } else if (revealed && e.key === '2') {
+    grade('hard');
+  } else if (revealed && e.key === '3') {
+    grade('good');
+  }
+});
+
+// --- Dark mode ---
+const THEME_KEY = 'hebrew-vocab-theme';
+function applyTheme(theme) {
+  document.body.classList.toggle('dark', theme === 'dark');
+  el('themeToggle').textContent = theme === 'dark' ? '☀️' : '🌙';
+}
+async function initTheme() {
+  let saved = null;
+  try { saved = await Storage.get(THEME_KEY); } catch (e) { saved = null; }
+  if (saved === 'dark' || saved === 'light') {
+    applyTheme(saved);
+  } else {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(prefersDark ? 'dark' : 'light');
+  }
+}
+el('themeToggle').addEventListener('click', async () => {
+  const isDark = document.body.classList.contains('dark');
+  const next = isDark ? 'light' : 'dark';
+  applyTheme(next);
+  try { await Storage.set(THEME_KEY, next); } catch (e) { /* non-critical */ }
+});
+
+el('btnAgain').addEventListener('click', (e) => { e.stopPropagation(); grade('again'); });
+el('btnHard').addEventListener('click', (e) => { e.stopPropagation(); grade('hard'); });
+el('btnGood').addEventListener('click', (e) => { e.stopPropagation(); grade('good'); });
+
+el('lessonFilter').addEventListener('change', (e) => {
+  currentFilter = e.target.value;
+  updateStats();
+  buildQueue();
+  showNextCard();
+});
+
+el('directionSelect').addEventListener('change', (e) => {
+  currentDirection = e.target.value;
+});
+
+el('resetProgress').addEventListener('click', async () => {
+  if (!confirm('Reset all progress on these flashcards? This clears every box level.')) return;
+  progress = {};
+  await saveProgress();
+  updateStats();
+  buildQueue();
+  showNextCard();
+});
+
+// --- History panel ---
+el('historyToggle').addEventListener('click', openHistory);
+el('historyClose').addEventListener('click', closeHistory);
+el('historyOverlay').addEventListener('click', (e) => {
+  if (e.target === el('historyOverlay')) closeHistory(); // tap outside the sheet to dismiss
+});
+
+document.querySelectorAll('.history-filter-chip').forEach((chip) => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.history-filter-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    historyFilter = chip.getAttribute('data-filter');
+    renderHistory();
+  });
+});
+
+el('historyList').addEventListener('click', (e) => {
+  const entry = e.target.closest('.history-entry');
+  if (!entry) return;
+  const id = entry.getAttribute('data-id');
+  const card = getCardById(id);
+  if (!card) return;
+  // Jump straight back to this word: put it at the front of the queue and show it now.
+  queue = queue.filter(c => c.id !== id);
+  queue.unshift(card);
+  closeHistory();
+  showNextCard();
+});
+
+el('clearHistory').addEventListener('click', async () => {
+  if (!confirm('Clear your study history? This does not affect your progress or spaced-repetition schedule.')) return;
+  history = [];
+  await saveHistory();
+  renderHistory();
+});
+
+// --- Manage words panel ---
+let manageSearchTerm = '';
+
+function openManage() {
+  renderWordList();
+  el('manageSaveStatus').textContent = '';
+  el('manageSaveStatus').className = 'manage-save-status';
+  el('manageOverlay').hidden = false;
+}
+function closeManage() {
+  el('manageOverlay').hidden = true;
+  el('addForm').hidden = true;
+  el('importForm').hidden = true;
+  el('deleteLessonForm').hidden = true;
+}
+
+function renderWordList() {
+  const listEl = el('wordList');
+  const term = manageSearchTerm.trim().toLowerCase();
+  let filtered = cards;
+  if (term) {
+    filtered = cards.filter(c => c.heb.includes(manageSearchTerm.trim()) || c.eng.toLowerCase().includes(term));
+  }
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="history-empty">No words match your search.</div>';
+    return;
+  }
+  // Show most-recently-added custom words first, then base words by lesson.
+  const sorted = filtered.slice().sort((a, b) => a.lesson - b.lesson);
+  listEl.innerHTML = sorted.map(c => `
+    <div class="word-row" data-id="${escapeHtml(c.id)}">
+      <div class="word-row-text" data-action="edit">
+        <div class="word-row-heb">${escapeHtml(c.heb)}</div>
+        <div class="word-row-eng">${escapeHtml(c.eng)} · ${escapeHtml(lessonLabel(c.lesson))}</div>
+      </div>
+      <div class="word-row-btns">
+        <button data-action="edit" title="Edit">✏️</button>
+        <button data-action="delete" title="Delete">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+function openRowEdit(id) {
+  const card = getCardById(id);
+  if (!card) return;
+  const row = document.querySelector(`.word-row[data-id="${CSS.escape(id)}"]`);
+  if (!row) return;
+  row.outerHTML = `
+    <div class="word-edit-row" data-id="${escapeHtml(id)}">
+      <input type="text" class="heb-input" id="werHeb-${escapeHtml(id)}" value="${escapeHtml(card.heb)}">
+      <div class="inline-form-row">
+        <input type="text" id="werEng-${escapeHtml(id)}" value="${escapeHtml(card.eng)}">
+        <input type="number" id="werLesson-${escapeHtml(id)}" value="${card.lesson}" style="max-width:80px;">
+      </div>
+      <div class="inline-form-btns">
+        <button class="if-secondary" data-action="cancel-edit">Cancel</button>
+        <button class="if-primary" data-action="save-edit">Save</button>
+      </div>
+    </div>`;
+}
+
+async function saveRowEdit(id) {
+  const heb = el('werHeb-' + id).value.trim();
+  const eng = el('werEng-' + id).value.trim();
+  const lessonVal = parseInt(el('werLesson-' + id).value, 10);
+  if (!heb || !eng) { alert('Both Hebrew and English are required.'); return; }
+  const existing = getCardById(id);
+  const lesson = isNaN(lessonVal) ? (existing ? existing.lesson : 0) : lessonVal;
+  applyEdit(id, { heb, eng, lesson });
+  showManageSaveStatus(await saveEdits());
+  rebuildCardPool();
+  renderWordList();
+  if (currentCard && !editingCard) { el('cardLesson').textContent = lessonLabel(currentCard.lesson); renderFace(); updatePealimLink(); }
+}
+
+async function deleteRowWord(id) {
+  if (!confirm('Remove this word from your deck?')) return;
+  applyEdit(id, { deleted: true });
+  showManageSaveStatus(await saveEdits());
+  rebuildCardPool();
+  renderWordList();
+  if (!currentCard) showNextCard();
+}
+
+el('manageToggle').addEventListener('click', openManage);
+el('manageClose').addEventListener('click', closeManage);
+el('manageOverlay').addEventListener('click', (e) => {
+  if (e.target === el('manageOverlay')) closeManage();
+});
+el('manageSearch').addEventListener('input', (e) => {
+  manageSearchTerm = e.target.value;
+  renderWordList();
+});
+
+el('wordList').addEventListener('click', (e) => {
+  const editingRow = e.target.closest('.word-edit-row');
+  if (editingRow) {
+    const id = editingRow.getAttribute('data-id');
+    if (e.target.getAttribute('data-action') === 'save-edit') saveRowEdit(id);
+    if (e.target.getAttribute('data-action') === 'cancel-edit') renderWordList();
+    return;
+  }
+  const row = e.target.closest('.word-row');
+  if (!row) return;
+  const id = row.getAttribute('data-id');
+  const action = e.target.getAttribute('data-action') || e.target.closest('[data-action]')?.getAttribute('data-action');
+  if (action === 'delete') deleteRowWord(id);
+  else openRowEdit(id);
+});
+
+// --- Quick add form ---
+el('showAddForm').addEventListener('click', () => {
+  el('importForm').hidden = true;
+  el('deleteLessonForm').hidden = true;
+  el('addForm').hidden = !el('addForm').hidden;
+  if (!el('addForm').hidden) el('addHeb').focus();
+});
+el('addCancel').addEventListener('click', () => {
+  el('addForm').hidden = true;
+  el('addHeb').value = ''; el('addEng').value = ''; el('addLesson').value = '';
+});
+el('addSave').addEventListener('click', async () => {
+  const heb = el('addHeb').value.trim();
+  const eng = el('addEng').value.trim();
+  const lessonVal = parseInt(el('addLesson').value, 10);
+  if (!heb || !eng) { alert('Both Hebrew and English are required.'); return; }
+  if (!/[\u0590-\u05FF]/.test(heb)) { if (!confirm('That doesn\'t look like Hebrew text — add it anyway?')) return; }
+  const dupe = findDuplicateCard(heb, eng);
+  if (dupe) {
+    if (!confirm(`"${heb}" (${eng}) already exists in ${lessonLabel(dupe.lesson)}. Add it again anyway?`)) return;
+  }
+  const lesson = isNaN(lessonVal) ? 0 : lessonVal;
+  const newCard = { id: makeCustomId(), heb, eng, lesson };
+  customCards.push(newCard);
+  const ok = await saveCustomCards();
+  showManageSaveStatus(ok);
+  if (!ok) {
+    customCards = customCards.filter(c => c.id !== newCard.id); // roll back — don't show a word that didn't actually save
+    return; // form stays filled in so the person can just hit Add word again
+  }
+  rebuildCardPool();
+  renderWordList();
+  el('addHeb').value = ''; el('addEng').value = ''; el('addLesson').value = '';
+  el('addHeb').focus();
+});
+
+// --- Bulk import ---
+function parseImportLine(line) {
+  line = line.trim();
+  if (!line) return null;
+  const seps = [' - ', ' – ', '\t', ' : '];
+  for (const sep of seps) {
+    const idx = line.indexOf(sep);
+    if (idx > -1) {
+      const a = line.slice(0, idx).trim();
+      const b = line.slice(idx + sep.length).trim();
+      if (a && b) {
+        const aHeb = /[\u0590-\u05FF]/.test(a);
+        const bHeb = /[\u0590-\u05FF]/.test(b);
+        if (aHeb && !bHeb) return { heb: a, eng: b };
+        if (bHeb && !aHeb) return { heb: b, eng: a };
+      }
+    }
+  }
+  // fall back to a bare '-' or ':' without required spacing
+  for (const sep of ['-', ':']) {
+    const idx = line.indexOf(sep);
+    if (idx > -1) {
+      const a = line.slice(0, idx).trim();
+      const b = line.slice(idx + sep.length).trim();
+      if (a && b) {
+        const aHeb = /[\u0590-\u05FF]/.test(a);
+        const bHeb = /[\u0590-\u05FF]/.test(b);
+        if (aHeb && !bHeb) return { heb: a, eng: b };
+        if (bHeb && !aHeb) return { heb: b, eng: a };
+      }
+    }
+  }
+  return null;
+}
+
+function updateImportPreview() {
+  const lines = el('importTextarea').value.split('\n');
+  let parsed = 0, skipped = 0, dupes = 0;
+  const seenThisBatch = new Set();
+  lines.forEach(l => {
+    if (!l.trim()) return;
+    const p = parseImportLine(l);
+    if (!p) { skipped++; return; }
+    const key = dupeKey(p.heb, p.eng);
+    if (findDuplicateCard(p.heb, p.eng) || seenThisBatch.has(key)) { dupes++; return; }
+    seenThisBatch.add(key);
+    parsed++;
+  });
+  if (parsed === 0 && skipped === 0 && dupes === 0) {
+    el('importPreview').textContent = '';
+    return;
+  }
+  let msg = `${parsed} new word${parsed === 1 ? '' : 's'}`;
+  if (dupes > 0) msg += `, ${dupes} already in your deck (will be skipped)`;
+  if (skipped > 0) msg += `, ${skipped} line${skipped === 1 ? '' : 's'} skipped (couldn't parse)`;
+  el('importPreview').textContent = msg;
+}
+
+el('showImportForm').addEventListener('click', () => {
+  el('addForm').hidden = true;
+  el('deleteLessonForm').hidden = true;
+  el('importForm').hidden = !el('importForm').hidden;
+});
+el('importTextarea').addEventListener('input', updateImportPreview);
+
+// --- Delete a whole lesson at once ---
+function populateDeleteLessonSelect() {
+  const sel = el('deleteLessonSelect');
+  sel.innerHTML = lessons.map(l => {
+    const count = cards.filter(c => c.lesson === l).length;
+    return `<option value="${l}">${escapeHtml(lessonLabel(l))} (${count} word${count === 1 ? '' : 's'})</option>`;
+  }).join('');
+}
+el('showDeleteLessonForm').addEventListener('click', () => {
+  el('addForm').hidden = true;
+  el('importForm').hidden = true;
+  populateDeleteLessonSelect();
+  el('deleteLessonForm').hidden = !el('deleteLessonForm').hidden;
+});
+el('deleteLessonCancel').addEventListener('click', () => {
+  el('deleteLessonForm').hidden = true;
+});
+el('deleteLessonConfirm').addEventListener('click', async () => {
+  const lessonVal = parseInt(el('deleteLessonSelect').value, 10);
+  const toDelete = cards.filter(c => c.lesson === lessonVal);
+  if (toDelete.length === 0) return;
+  if (!confirm(`Delete all ${toDelete.length} word${toDelete.length === 1 ? '' : 's'} in ${lessonLabel(lessonVal)}? This can't be undone.`)) return;
+  toDelete.forEach(c => applyEdit(c.id, { deleted: true }));
+  const ok = await saveEdits();
+  showManageSaveStatus(ok);
+  if (!ok) {
+    toDelete.forEach(c => { if (edits[c.id]) delete edits[c.id].deleted; }); // roll back
+    return;
+  }
+  rebuildCardPool();
+  renderWordList();
+  el('deleteLessonForm').hidden = true;
+  if (!currentCard) showNextCard();
+});
+el('importCancel').addEventListener('click', () => {
+  el('importForm').hidden = true;
+  el('importTextarea').value = ''; el('importLesson').value = '';
+  el('importPreview').textContent = '';
+  el('photoImportStatus').textContent = '';
+});
+el('importSave').addEventListener('click', async () => {
+  const lines = el('importTextarea').value.split('\n');
+  const lessonVal = parseInt(el('importLesson').value, 10);
+  const lesson = isNaN(lessonVal) ? 0 : lessonVal;
+  const newCards = [];
+  const seenThisBatch = new Set();
+  let dupeCount = 0;
+  lines.forEach(l => {
+    const parsed = parseImportLine(l);
+    if (!parsed) return;
+    const key = dupeKey(parsed.heb, parsed.eng);
+    if (findDuplicateCard(parsed.heb, parsed.eng) || seenThisBatch.has(key)) {
+      dupeCount++;
+      return;
+    }
+    seenThisBatch.add(key);
+    const card = { id: makeCustomId(), heb: parsed.heb, eng: parsed.eng, lesson };
+    newCards.push(card);
+    customCards.push(card);
+  });
+  if (newCards.length === 0) {
+    alert(dupeCount > 0
+      ? `All ${dupeCount} of those words are already in your deck — nothing new to add.`
+      : 'No words could be parsed from that text. Try the format "hebrew - english", one per line.');
+    return;
+  }
+  const ok = await saveCustomCards();
+  showManageSaveStatus(ok);
+  if (!ok) {
+    const newIds = new Set(newCards.map(c => c.id));
+    customCards = customCards.filter(c => !newIds.has(c.id)); // roll back — nothing here actually saved
+    alert('⚠️ These words could not be saved. Your pasted text is still in the box below — try again.');
+    return;
+  }
+  rebuildCardPool();
+  renderWordList();
+  el('importForm').hidden = true;
+  el('importTextarea').value = ''; el('importLesson').value = '';
+  el('importPreview').textContent = '';
+  let doneMsg = `Added ${newCards.length} word${newCards.length === 1 ? '' : 's'}.`;
+  if (dupeCount > 0) doneMsg += ` Skipped ${dupeCount} already in your deck.`;
+  alert(doneMsg);
+});
+
+// --- Photo import (best-effort OCR; always routes into the textarea for review) ---
+let tesseractLoadPromise = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (tesseractLoadPromise) return tesseractLoadPromise;
+  tesseractLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Could not load the OCR library — check your connection.'));
+    document.head.appendChild(script);
+  });
+  return tesseractLoadPromise;
+}
+
+el('photoImportBtn').addEventListener('click', () => {
+  el('photoImportInput').click();
+});
+el('photoImportInput').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const statusEl = el('photoImportStatus');
+  statusEl.textContent = 'Reading image… this can take a moment.';
+  try {
+    await loadTesseract();
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read that image.'));
+      reader.readAsDataURL(file);
+    });
+    const result = await window.Tesseract.recognize(dataUrl, 'heb+eng');
+    const text = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+    if (!text) {
+      statusEl.textContent = 'Could not find any text in that photo — try typing the words instead.';
+    } else {
+      const existing = el('importTextarea').value;
+      el('importTextarea').value = existing ? (existing + '\n' + text) : text;
+      updateImportPreview();
+      statusEl.textContent = 'Text added below — please check it over before importing, OCR often gets Hebrew wrong.';
+    }
+  } catch (err) {
+    statusEl.textContent = 'Photo scan failed (' + err.message + ') — you can still type the words directly.';
+  } finally {
+    el('photoImportInput').value = '';
+  }
+});
+
+// --- Export backup (read-only: never writes to storage) ---
+const EXPORT_FORMAT_VERSION = 1;
+
+async function readStoredJson(key) {
+  try {
+    const raw = await Storage.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function buildExportPayload() {
+  const now = new Date();
+  const savedProgress = await readStoredJson(STORAGE_KEY);
+  const savedHistory = await readStoredJson(HISTORY_KEY);
+  const savedEdits = await readStoredJson(EDITS_KEY);
+  const savedCustom = await readStoredJson(CUSTOM_KEY);
+  let savedTheme = null;
+  try { savedTheme = await Storage.get(THEME_KEY); } catch (e) { savedTheme = null; }
+
+  const deck = computeCards();
+  const lessonSummary = Array.from(new Set(deck.map(c => c.lesson)))
+    .sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b))
+    .map(l => ({ lesson: l, label: lessonLabel(l), wordCount: deck.filter(c => c.lesson === l).length }));
+
+  return {
+    format: 'hebrew-flashcards-export',
+    version: EXPORT_FORMAT_VERSION,
+    exportedAt: now.toISOString(),
+    exportDate: now.toISOString().slice(0, 10),
+    storageKeys: {
+      progress: STORAGE_KEY,
+      history: HISTORY_KEY,
+      edits: EDITS_KEY,
+      customWords: CUSTOM_KEY,
+      theme: THEME_KEY
+    },
+    counts: {
+      words: deck.length,
+      customWords: (savedCustom || []).length,
+      editedWords: Object.keys(savedEdits || {}).length,
+      progressEntries: Object.keys(savedProgress || {}).length,
+      historyEntries: (savedHistory || []).length
+    },
+    // The full deck as the app shows it right now: built-in words, with edits
+    // and deletions applied, plus words you added yourself.
+    words: deck,
+    lessons: lessonSummary,
+    // Raw saved data, exactly as stored, so a restore can reproduce it faithfully.
+    customWords: savedCustom || [],
+    wordEdits: savedEdits || {},
+    progress: savedProgress || {},
+    history: savedHistory || [],
+    saved: savedWords,
+    recent: recentSearches,
+    settings: {
+      theme: savedTheme,
+      session: { direction: currentDirection, lessonFilter: currentFilter }
+    }
+  };
+}
+
+async function exportBackup() {
+  const statusEl = el('manageSaveStatus');
+  try {
+    const payload = await buildExportPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hebrew-flashcards-backup-${payload.exportDate}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    statusEl.textContent = `Backup exported: ${payload.counts.words} words, ${payload.counts.progressEntries} progress entries, ${payload.counts.historyEntries} history entries.`;
+    statusEl.className = 'manage-save-status saved';
+  } catch (e) {
+    statusEl.textContent = '⚠️ Export failed. Nothing was changed.';
+    statusEl.className = 'manage-save-status error';
+  }
+}
+el('exportData').addEventListener('click', exportBackup);
+
+// --- Import backup (restores a file made by Export) ---
+el('importData').addEventListener('click', () => el('importDataInput').click());
+el('importDataInput').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const statusEl = el('manageSaveStatus');
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (err) {
+    statusEl.textContent = '⚠️ That file could not be read as a backup.';
+    statusEl.className = 'manage-save-status error';
+    return;
+  }
+  if (!data || data.format !== 'hebrew-flashcards-export') {
+    statusEl.textContent = '⚠️ That is not a Hebrew flashcards backup file.';
+    statusEl.className = 'manage-save-status error';
+    return;
+  }
+  const c = data.counts || {};
+  if (!confirm(`Restore this backup from ${data.exportDate || 'an earlier date'}? It has ${c.words ?? '?'} words, ${c.progressEntries ?? 0} progress entries and ${c.historyEntries ?? 0} history entries. It replaces what is on this device now.`)) return;
+  const writes = [
+    [STORAGE_KEY, JSON.stringify(data.progress || {})],
+    [HISTORY_KEY, JSON.stringify(data.history || [])],
+    [EDITS_KEY, JSON.stringify(data.wordEdits || {})],
+    [CUSTOM_KEY, JSON.stringify(data.customWords || [])],
+  ];
+  if (data.saved) writes.push([SAVED_KEY, JSON.stringify(data.saved)]);
+  if (data.recent) writes.push([RECENT_KEY, JSON.stringify(data.recent)]);
+  let ok = true;
+  for (const [k, v] of writes) { if (!(await verifiedSave(k, v))) ok = false; }
+  const theme = data.settings && data.settings.theme;
+  if (theme === 'dark' || theme === 'light') { try { await Storage.set(THEME_KEY, theme); } catch (err) {} }
+  if (!ok) {
+    statusEl.textContent = '⚠️ Some of the backup could not be saved. Try again.';
+    statusEl.className = 'manage-save-status error';
+    return;
+  }
+  alert('Backup restored. The app will now reload.');
+  location.reload();
+});
+
+// --- Pealim search, recent searches and saved words ---
+const SAVED_KEY = 'hebrew-vocab-saved-v1';
+const RECENT_KEY = 'hebrew-vocab-recent-v1';
+const RECENT_CAP = 10;
+let savedWords = []; // {heb, eng, ts}
+let recentSearches = []; // strings
+
+function stripNiqqud(s) {
+  return String(s).replace(/[֑-ׇ]/g, '').trim();
+}
+function pealimUrl(term) {
+  const t = /[֐-׿]/.test(term) ? stripNiqqud(term) : String(term).trim();
+  return 'https://www.pealim.com/search/?q=' + encodeURIComponent(t);
+}
+function openPealim(term) {
+  // A plain navigation: when installed on the Home Screen, iOS shows Pealim in
+  // an in-app browser sheet, and Done returns straight to the app.
+  window.location.href = pealimUrl(term);
+}
+
+async function loadSavedAndRecent() {
+  try { savedWords = JSON.parse((await Storage.get(SAVED_KEY)) || '[]'); } catch (e) { savedWords = []; }
+  try { recentSearches = JSON.parse((await Storage.get(RECENT_KEY)) || '[]'); } catch (e) { recentSearches = []; }
+}
+async function saveSaved() { return verifiedSave(SAVED_KEY, JSON.stringify(savedWords)); }
+async function saveRecent() { try { await Storage.set(RECENT_KEY, JSON.stringify(recentSearches)); } catch (e) {} }
+
+function savedKey(heb) { return stripNiqqud(heb); }
+function isSaved(heb) { return savedWords.some(w => savedKey(w.heb) === savedKey(heb)); }
+
+async function toggleSaved(heb, eng) {
+  if (!heb) return;
+  if (isSaved(heb)) {
+    savedWords = savedWords.filter(w => savedKey(w.heb) !== savedKey(heb));
+  } else {
+    savedWords.unshift({ heb: heb.trim(), eng: (eng || '').trim(), ts: Date.now() });
+  }
+  const ok = await saveSaved();
+  if (!ok) alert('⚠️ That change could not be saved on this device.');
+  updateCardStar();
+  updateSearchStar();
+  if (!el('savedOverlay').hidden) renderSaved();
+}
+
+function updateCardStar() {
+  const btn = el('cardStarBtn');
+  if (!currentCard) return;
+  const on = isSaved(currentCard.heb);
+  btn.textContent = on ? '★' : '☆';
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-label', on ? 'Remove from saved' : 'Save this word');
+}
+function updateSearchStar() {
+  const v = el('pealimInput').value.trim();
+  const on = !!v && isSaved(v);
+  el('pealimSaveBtn').textContent = on ? '★' : '☆';
+  el('pealimSaveBtn').setAttribute('aria-label', on ? 'Remove from saved' : 'Save this word');
+}
+
+function renderRecent() {
+  const row = el('recentRow');
+  if (recentSearches.length === 0) { row.hidden = true; row.innerHTML = ''; return; }
+  row.innerHTML = recentSearches.map(t => `<button class="recent-chip" data-term="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join('') +
+    '<button class="recent-clear" id="recentClear">Clear</button>';
+  row.hidden = false;
+}
+
+async function addRecent(term) {
+  recentSearches = [term, ...recentSearches.filter(t => t !== term)].slice(0, RECENT_CAP);
+  renderRecent();
+  await saveRecent();
+}
+
+function renderSaved() {
+  const list = el('savedList');
+  if (savedWords.length === 0) {
+    list.innerHTML = '<div class="history-empty">No saved words yet. Tap ☆ on a card or next to the search bar.</div>';
+    return;
+  }
+  list.innerHTML = savedWords.map((w, i) => `
+    <div class="saved-row">
+      <a href="${escapeHtml(pealimUrl(w.heb))}">
+        <div class="saved-row-heb">${escapeHtml(w.heb)}</div>
+        ${w.eng ? `<div class="saved-row-eng">${escapeHtml(w.eng)}</div>` : ''}
+      </a>
+      <span class="saved-row-go">Pealim ↗</span>
+      <button data-remove="${i}" aria-label="Remove ${escapeHtml(w.heb)}">🗑</button>
+    </div>`).join('');
+}
+
+el('pealimForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const term = el('pealimInput').value.trim();
+  if (!term) { el('pealimInput').focus(); return; }
+  el('pealimInput').blur();
+  await addRecent(term);
+  openPealim(term);
+});
+el('pealimInput').addEventListener('input', updateSearchStar);
+el('pealimSaveBtn').addEventListener('click', () => {
+  const term = el('pealimInput').value.trim();
+  if (!term) { el('pealimInput').focus(); return; }
+  // If the typed word is in the deck, keep its English meaning with it.
+  const match = cards.find(c => savedKey(c.heb) === savedKey(term));
+  toggleSaved(term, match ? match.eng : '');
+});
+el('recentRow').addEventListener('click', async (e) => {
+  if (e.target.id === 'recentClear') {
+    recentSearches = [];
+    renderRecent();
+    await saveRecent();
+    return;
+  }
+  const chip = e.target.closest('.recent-chip');
+  if (!chip) return;
+  const term = chip.getAttribute('data-term');
+  await addRecent(term);
+  openPealim(term);
+});
+el('cardStarBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (currentCard) toggleSaved(currentCard.heb, currentCard.eng);
+});
+el('savedToggle').addEventListener('click', () => { renderSaved(); el('savedOverlay').hidden = false; });
+el('savedClose').addEventListener('click', () => { el('savedOverlay').hidden = true; });
+el('savedOverlay').addEventListener('click', (e) => { if (e.target === el('savedOverlay')) el('savedOverlay').hidden = true; });
+el('savedList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-remove]');
+  if (!btn) return;
+  const w = savedWords[parseInt(btn.getAttribute('data-remove'), 10)];
+  if (w) await toggleSaved(w.heb);
+});
+
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.storage) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+(async function init() {
+  // Apply a best-guess theme immediately (avoids a flash of the wrong theme),
+  // then reconcile with the saved preference once storage is ready.
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  applyTheme(prefersDark ? 'dark' : 'light');
+  await Storage.detect();
+  await loadWordEdits();
+  const removedDupes = await dedupeCustomCardsOnLoad();
+  rebuildCardPool(); // apply any saved edits/custom words before the first render
+  await loadProgress();
+  await loadHistory();
+  await loadSavedAndRecent();
+  renderRecent();
+  await initTheme();
+  updateStats();
+  buildQueue();
+  showNextCard();
+  if (removedDupes > 0) {
+    alert(`Cleaned up ${removedDupes} duplicate word${removedDupes === 1 ? '' : 's'} that had been added more than once.`);
+  }
+})();
+</script>
+</body>
+</html>
