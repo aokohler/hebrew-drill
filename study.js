@@ -113,7 +113,7 @@ function playItem(box, item, done) {
       <button class="btn wide x-next" style="margin-top:12px">Next</button>`;
     const nx = fb.querySelector('.x-next');
     nx.onclick = () => done(ok);
-    nx.focus();
+    revealIntoView(fb, '.x-next');
   };
   const typed = (placeholder) => `<form class="x-form" autocomplete="off"><input class="q-input x-in" lang="he" dir="rtl" placeholder="${placeholder}" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn wide" style="margin-top:10px">Check</button></form>`;
   const ans = (a) => `<div class="fb-ans">${escapeHtml(a)} ${hasHebrew(a) ? speakBtn(a) : ''}</div>`;
@@ -137,6 +137,7 @@ function playItem(box, item, done) {
       box.querySelector('.x-line').innerHTML = chosen.map((c) => `<span class="tile in">${escapeHtml(c.t)}</span>`).join('') || '<span class="muted small">Tap the words in order</span>';
       box.querySelector('.x-tiles').innerHTML = tiles.map((c, k) => `<button class="tile" data-k="${k}" ${chosen.includes(c) ? 'disabled' : ''}>${escapeHtml(c.t)}</button>`).join('');
       box.querySelector('.x-check').disabled = chosen.length !== tiles.length || answered;
+      if (chosen.length === tiles.length && !answered) revealIntoView(box.querySelector('.btn-row2'));
       box.querySelectorAll('.x-tiles .tile').forEach((b) => b.onclick = () => { if (answered) return; chosen.push(tiles[+b.dataset.k]); draw(); });
     };
     draw();
@@ -169,6 +170,7 @@ function playItem(box, item, done) {
     box.querySelector('.x-reveal').onclick = () => {
       box.querySelector('.x-back').innerHTML = `<div class="${heb2eng ? 'eng' : 'heb'}" style="margin-top:14px">${escapeHtml(heb2eng ? c.eng : c.heb)}</div>${speakBtn(c.heb)}`;
       box.querySelector('.x-cardbtns').innerHTML = `<div class="btn-row"><button class="btn-again" data-g="again">Again</button><button class="btn-hard" data-g="hard">Hard</button><button class="btn-good" data-g="good">Good</button></div>`;
+      revealIntoView(box.querySelector('.x-cardbtns'));
       box.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => {
         const g = b.dataset.g;
         const st = getCardState(c.id); let bx = st.box;
@@ -234,7 +236,7 @@ async function startLesson(u, from) {
       <div class="sheet-top"><button class="back-btn" id="lsBack">‹ ${escapeHtml(u.en)}</button><span class="muted small" style="margin-left:auto">Learn · ${k + 1} of ${steps.length}</span></div>
       <div class="dots">${steps.map((_, j) => `<span class="${j <= k ? 'on' : ''}"></span>`).join('')}</div>
       <div class="panel learn-card">${steps[k] || '<p class="muted">Nothing to read for this unit. Go straight to practice.</p>'}</div>
-      <div class="btn-row2"><button class="btn ghost" id="lPrev" ${k === 0 ? 'disabled' : ''}>Back</button>
+      <div class="btn-row2 sticky-bar"><button class="btn ghost" id="lPrev" ${k === 0 ? 'disabled' : ''}>Back</button>
       <button class="btn" id="lNext">${k + 1 < steps.length ? 'Next' : 'Practise'}</button></div></div>`;
     s.hidden = false; s.scrollTop = 0;
     el('lsBack').onclick = () => openUnit(u.id);

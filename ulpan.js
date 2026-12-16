@@ -90,6 +90,25 @@ document.addEventListener('click', (e) => {
   if (l) { e.preventDefault(); e.stopPropagation(); openLookup(l.getAttribute('data-lookup'), l.hasAttribute('data-exact')); }
 });
 
+// ---------- bring results into view ----------
+// After an answer: close the keyboard (it would cover the result), then glide the feedback and
+// the Next button into view, clear of the tab bar. Respects "reduce motion".
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function revealIntoView(node, focusSel) {
+  if (!node) return;
+  const ae = document.activeElement;
+  const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+  if (typing) ae.blur();
+  const inSheet = !!node.closest('.sheet');
+  node.style.scrollMarginBottom = inSheet ? '24px' : 'calc(104px + env(safe-area-inset-bottom))';
+  node.style.scrollMarginTop = '16px';
+  setTimeout(() => {
+    node.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+    const f = focusSel && node.querySelector(focusSel);
+    if (f) f.focus({ preventScroll: true });
+  }, typing ? 320 : 30);
+}
+
 // ---------- activity, goal, streak ----------
 async function logActivity(kind, correct) {
   const k = dayKey();
@@ -107,6 +126,11 @@ function streakDays() {
   while (activity[dayKey(d)] && activity[dayKey(d)].n > 0) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
+
+// Main flashcards: after a reveal, bring the Conjugate and grade buttons into view.
+el('card').addEventListener('click', () => setTimeout(() => {
+  if (typeof revealed !== 'undefined' && revealed && !editingCard) revealIntoView(document.querySelector('#view-cards .btn-row'));
+}, 0));
 
 // ---------- menu and streak ----------
 function openMenu() { el('menuOverlay').hidden = false; }
@@ -409,7 +433,7 @@ function answerQuiz(ok, btn) {
     </div>
     <button class="btn wide" id="qNext" style="margin-top:12px">${quiz.i + 1 < quiz.qs.length ? 'Next' : 'See score'}</button>`;
   el('qNext').onclick = () => { quiz.i++; renderQuizQ(); };
-  el('qNext').focus();
+  revealIntoView(el('qFb'), '#qNext');
 }
 async function renderQuizEnd() {
   const { u, qs, right } = quiz;
@@ -538,7 +562,7 @@ function answerDrill(ok) {
     </div>
     <div class="btn-row2"><button class="btn ghost" data-lookup="${escapeHtml(q.v.inf)}">Full table</button><button class="btn" id="dNext">Next</button></div>`;
   el('dNext').onclick = () => { newDrillQuestion(); renderDrill(); };
-  el('dNext').focus();
+  revealIntoView(el('dFb'), '#dNext');
 }
 function verbRowHtml(v) {
   return `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}" data-exact="1"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}${v.custom ? ' <span class="mine-tag">Added</span>' : ''}<br><span class="small"><bdi>${VERB_BINYANIM[v.binyan]}</bdi> · <bdi>${escapeHtml(v.past.hu)}</bdi></span></span><span class="caret">›</span></div>`;
@@ -971,6 +995,7 @@ function renderListen() {
     el('lsShow').onclick = () => {
       el('lsFb').innerHTML = `<div class="reveal-he">${escapeHtml(it.he)} ${speakBtn(it.he)}</div>
         <div class="btn-row2"><button class="btn ghost" id="lsNo">Not yet</button><button class="btn" id="lsYes">I got it</button></div>`;
+      revealIntoView(el('lsFb'));
       el('lsNo').onclick = () => { logActivity('listen', false); newListenQ(); renderListen(); };
       el('lsYes').onclick = () => { logActivity('listen', true); newListenQ(); renderListen(); };
     };
@@ -985,6 +1010,7 @@ function finishListen(ok) {
     <div class="fb-ans">${escapeHtml(it.he)} ${speakBtn(it.he)}</div><div class="muted">${escapeHtml(it.en)}</div></div>
     <button class="btn wide" id="lsNext" style="margin-top:12px">Next</button>`;
   el('lsNext').onclick = () => { newListenQ(); renderListen(); };
+  revealIntoView(el('lsFb'), '#lsNext');
 }
 
 // ---------- progress ----------
