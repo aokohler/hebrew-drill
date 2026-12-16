@@ -187,3 +187,5 @@ body[data-view]:not([data-view="cards"]) #subtitle,
 body[data-view]:not([data-view="cards"]) #sessionProgress,
 body[data-view]:not([data-view="cards"]) #saveIndicator { display: none; }
 .q-text { unicode-bidi: normal; }
+.suggest-box { padding: 2px 14px; margin: 8px 0 0; max-height: 60vh; overflow-y: auto; }
+.suggest-box[hidden] { display: none; }

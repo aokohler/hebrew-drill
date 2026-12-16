@@ -76,7 +76,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-say]');
   if (b) { e.stopPropagation(); speak(b.getAttribute('data-say')); }
   const l = e.target.closest('[data-lookup]');
-  if (l) { e.preventDefault(); e.stopPropagation(); openLookup(l.getAttribute('data-lookup')); }
+  if (l) { e.preventDefault(); e.stopPropagation(); openLookup(l.getAttribute('data-lookup'), l.hasAttribute('data-exact')); }
 });
 
 // ---------- activity, goal, streak ----------
@@ -463,35 +463,102 @@ function answerDrill(ok) {
   el('dNext').onclick = () => { newDrillQuestion(); renderDrill(); };
   el('dNext').focus();
 }
+function verbRowHtml(v) {
+  return `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}" data-exact="1"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}<br><span class="small"><bdi>${VERB_BINYANIM[v.binyan]}</bdi> · <bdi>${escapeHtml(v.past.hu)}</bdi></span></span><span class="caret">›</span></div>`;
+}
+// The input is drawn once; only the results underneath change as you type.
+// (Redrawing the input itself on every keystroke breaks the Hebrew keyboard on iPhone.)
 function renderVerbList() {
-  const term = verbSearch.trim();
-  const list = term ? findVerbs(term) : VERBS;
-  el('verbBody').innerHTML = `<input class="search-in" id="verbFilter" placeholder="Filter: Hebrew or English" value="${escapeHtml(verbSearch)}">
-    <div class="panel" style="padding:4px 14px">
-      ${BINYAN_ORDER.map((b) => {
-        const vs = list.filter((v) => v.binyan === b);
-        if (!vs.length) return '';
-        return `<div class="label">${VERB_BINYANIM[b]} (${vs.length})</div>` + vs.map((v) => `<div class="verb-li" data-lookup="${escapeHtml(v.inf)}"><span class="vl-he">${escapeHtml(v.inf)}</span><span class="vl-en">${escapeHtml(v.eng)}</span><span class="caret">›</span></div>`).join('');
-      }).join('') || '<p class="muted">No verbs match. Try the search bar at the top to look it up on Pealim.</p>'}
-    </div>`;
+  el('verbBody').innerHTML = `<input class="search-in" id="verbFilter" type="search" placeholder="Type a verb: כתב, לכתוב, write" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${escapeHtml(verbSearch)}"><div id="verbResults"></div>`;
   const f = el('verbFilter');
-  f.oninput = () => { verbSearch = f.value; renderVerbList(); const g = el('verbFilter'); g.focus(); g.setSelectionRange(g.value.length, g.value.length); };
+  f.addEventListener('input', () => { verbSearch = f.value; renderVerbResults(); });
+  renderVerbResults();
+}
+function renderVerbResults() {
+  const box = el('verbResults');
+  if (!box) return;
+  const term = verbSearch.trim();
+  if (term) {
+    const list = searchVerbs(term);
+    box.innerHTML = `<div class="panel" style="padding:4px 14px">${list.length
+      ? `<div class="label">${list.length} match${list.length === 1 ? '' : 'es'}</div>` + list.map(verbRowHtml).join('')
+      : `<p class="muted">No verbs in the app match "${escapeHtml(term)}".</p><button class="btn ghost wide" data-lookup="${escapeHtml(term)}" style="margin-bottom:12px">Look it up</button>`}</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="panel" style="padding:4px 14px">${BINYAN_ORDER.map((b) => {
+    const vs = VERBS.filter((v) => v.binyan === b);
+    return `<div class="label">${VERB_BINYANIM[b]} (${vs.length})</div>` + vs.map(verbRowHtml).join('');
+  }).join('')}</div>`;
 }
 
-// Finds built-in verbs by infinitive, any conjugated form, or English meaning.
-function findVerbs(term) {
-  const t = normHe(term);
+// Rough root of a verb from its infinitive, for searching by root letters (כתב, דבר, זמנ...).
+function rootOf(v) {
+  let r = normHe(v.inf).replace(/^(להת|להש|להס|להצ|להי|לה|ל)/, (m) => (m === 'להש' ? 'ש' : m === 'להס' ? 'ס' : m === 'להצ' ? 'צ' : ''));
+  if (v.group === 'lamed-hey') r = r.replace(/ות$/, 'ה');
+  if (r.length > 3) r = r.replace(/[וי](?=.$)/, '');
+  if (v.binyan === 'hitpael') r = r.replace(/^([שסצ])[תט]/, '$1');
+  return r;
+}
+// Ranked search over the built-in verbs. Works on partial input: infinitive with or without ל,
+// any past or present form, root letters, or English meaning.
+function searchVerbsScored(term) {
+  const out = [];
   if (hasHebrew(term)) {
-    // Any form of the verb (infinitive, past, present), with or without the ל of the infinitive.
-    return VERBS.filter((v) => {
-      const forms = [v.inf, ...Object.values(v.past), ...Object.values(v.present)].map(normHe);
-      return forms.includes(t) || normHe(v.inf) === 'ל' + t;
+    const t = normHe(term).replace(/ /g, '');
+    if (!t) return [];
+    VERBS.forEach((v) => {
+      const inf = normHe(v.inf);
+      const infBare = inf.replace(/^ל/, '');
+      const forms = [...Object.values(v.past), ...Object.values(v.present)].map(normHe);
+      const root = rootOf(v);
+      let s = 0;
+      if (inf === t || inf === 'ל' + t) s = 100;
+      else if (forms.includes(t)) s = 95;
+      else if (root === t) s = 90;
+      else if (inf.startsWith(t) || infBare.startsWith(t)) s = 70;
+      else if (forms.some((f) => f.startsWith(t))) s = 60;
+      else if (t.length >= 2 && root.startsWith(t)) s = 50;
+      if (s) out.push({ v, s });
+    });
+  } else {
+    const e = normEn(term).replace(/^to /, '');
+    if (!e) return [];
+    VERBS.forEach((v) => {
+      const en = normEn(v.eng);
+      const parts = en.split(/ ?, ?/).map((x) => x.replace(/^to /, '').trim());
+      let s = 0;
+      if (parts.includes(e)) s = 100;
+      else if (parts.some((x) => x.startsWith(e))) s = 80;
+      else if (en.split(' ').some((w) => w.startsWith(e))) s = 60;
+      else if (e.length >= 3 && en.includes(e)) s = 40;
+      if (s) out.push({ v, s });
     });
   }
-  const e = normEn(term).replace(/^to /, '');
-  if (!e) return [];
-  return VERBS.filter((v) => normEn(v.eng).split(/ ?, ?|\(|\)/).some((part) => part.replace(/^to /, '').trim().startsWith(e)) || normEn(v.eng).includes(' ' + e));
+  return out.sort((a, b) => b.s - a.s || a.v.inf.length - b.v.inf.length).slice(0, 40);
 }
+function searchVerbs(term) { return searchVerbsScored(term).map((x) => x.v); }
+// Verbs that are clearly the one asked for (exact infinitive, form or root).
+function findVerbs(term) { return searchVerbsScored(term).filter((x) => x.s >= 90).map((x) => x.v); }
+
+// ---------- suggestions under the top search bar ----------
+function renderSuggestions() {
+  const box = el('suggestBox');
+  const term = el('pealimInput').value.trim();
+  if (!term) { box.hidden = true; box.innerHTML = ''; return; }
+  const verbs = searchVerbs(term).slice(0, 8);
+  const nt = normHe(term), ne = normEn(term);
+  const words = cards.filter((c) => (hasHebrew(term) ? normHe(c.heb).startsWith(nt) : normEn(c.eng).startsWith(ne)))
+    .filter((c, i, a) => a.findIndex((x) => normHe(x.heb) === normHe(c.heb)) === i)
+    .filter((c) => !verbs.some((v) => normHe(v.inf) === normHe(c.heb))).slice(0, 4);
+  box.innerHTML = (verbs.length ? `<div class="label" style="margin-top:4px">Verbs</div>` + verbs.map(verbRowHtml).join('') : '')
+    + (words.length ? `<div class="label">Your words</div>` + words.map((c) => `<div class="verb-li" data-lookup="${escapeHtml(c.heb)}"><span class="vl-he">${escapeHtml(c.heb)}</span><span class="vl-en">${escapeHtml(c.eng)}</span><span class="caret">›</span></div>`).join('') : '')
+    + `<div class="verb-li" data-lookup="${escapeHtml(term)}"><span class="vl-en" style="color:var(--accent);font-weight:600">Search everything for "${escapeHtml(term)}"</span><span class="caret">›</span></div>`;
+  box.hidden = false;
+}
+let suggestTimer = null;
+el('pealimInput').addEventListener('input', () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(renderSuggestions, 120); });
+el('pealimInput').addEventListener('focus', () => { if (el('pealimInput').value.trim()) renderSuggestions(); });
+function hideSuggestions() { el('suggestBox').hidden = true; }
 
 // ---------- lookup (search bar) ----------
 let lookupReturn = 'cards';
@@ -547,9 +614,14 @@ async function fetchRelay(term) {
   }
   return data;
 }
-async function openLookup(term) {
+// Lookup screen. With exact=true (a verb picked from a list) it shows that verb's table.
+// Otherwise: one clear match shows its table; several give a list to choose from, like Pealim.
+let relayResults = [];
+async function openLookup(term, exact) {
   term = String(term || '').trim();
   if (!term) return;
+  hideSuggestions();
+  el('pealimInput').blur();
   el('unitSheet').hidden = true;
   if (currentView !== 'lookup') lookupReturn = currentView;
   currentView = 'lookup';
@@ -557,34 +629,53 @@ async function openLookup(term) {
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-lookup'; });
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.remove('active'));
   window.scrollTo(0, 0);
-  const builtIn = findVerbs(term).slice(0, 3);
-  // Matching words from your own cards and the ulpan pack.
+
+  const scored = searchVerbsScored(term);
+  let chosen = [];
+  if (exact) chosen = VERBS.filter((v) => v.inf === term);
+  if (!chosen.length) {
+    const top = scored.filter((x) => x.s >= 90);
+    if (top.length === 1) chosen = [top[0].v];
+  }
+  const choices = chosen.length ? [] : scored.map((x) => x.v).slice(0, 15);
+  // Matching words from your own cards and the ulpan pack (not when a verb was picked).
   const nt = normHe(term), ne = normEn(term);
-  const mine = cards.filter((c) => (hasHebrew(term) ? normHe(c.heb).split(' ').includes(nt) || normHe(c.heb) === nt : normEn(c.eng).split(' ').includes(ne)))
+  const mine = exact ? [] : cards.filter((c) => (hasHebrew(term) ? normHe(c.heb).split(' ').includes(nt) || normHe(c.heb) === nt : normEn(c.eng).split(' ').includes(ne)))
     .filter((c, i, a) => a.findIndex((x) => normHe(x.heb) === normHe(c.heb) && normEn(x.eng) === normEn(c.eng)) === i).slice(0, 6);
   const v = el('view-lookup');
   v.innerHTML = `<div class="sheet-top"><button class="back-btn" id="lkBack">‹ Back</button><span class="muted" style="flex:1;text-align:right">${escapeHtml(term)}</span></div>
-    ${builtIn.map(verbTableHtml).join('')}
+    ${chosen.map(verbTableHtml).join('')}
+    ${choices.length ? `<div class="label">Choose a verb (${choices.length})</div><div class="panel" style="padding:4px 14px">${choices.map(verbRowHtml).join('')}</div>` : ''}
     ${mine.length ? `<div class="label">In your words</div><div class="panel" style="padding:4px 14px">${mine.map((c) => `<div class="word-li"><div class="wl-text"><div class="wl-he">${escapeHtml(c.heb)}</div><div class="wl-en">${escapeHtml(c.eng)} · ${escapeHtml(lessonLabel(c.lesson))}</div></div>${speakBtn(c.heb)}</div>`).join('')}</div>` : ''}
-    <div id="relayBox">${RELAY_URL ? '<div class="panel muted">Looking it up on Pealim…</div>' : ''}</div>
-    <div class="btn-row2"><a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${escapeHtml(pealimUrl(term))}">Open on Pealim ↗</a></div>`;
+    <div id="relayBox">${RELAY_URL && !chosen.length ? '<div class="panel muted">Looking it up on Pealim…</div>' : ''}</div>
+    <div class="btn-row2"><a class="btn ghost" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${escapeHtml(pealimUrl(chosen.length ? chosen[0].inf : term))}">Open on Pealim ↗</a></div>`;
   el('lkBack').onclick = () => showView(lookupReturn);
   v.querySelectorAll('[data-drill]').forEach((b) => b.onclick = () => {
     drillFilter = { label: b.dataset.drill, inf: [b.dataset.drill] };
     newDrillQuestion(); verbsTab = 'drill'; showView('verbs');
   });
+  if (chosen.length) return;
   if (!RELAY_URL) {
-    if (!builtIn.length && !mine.length) el('relayBox').innerHTML = `<div class="panel"><p class="muted" style="margin:0">That's not in the app's built-in verb list or your words. Open it on Pealim for the full table.</p></div>`;
+    if (!choices.length && !mine.length) el('relayBox').innerHTML = `<div class="panel"><p class="muted" style="margin:0">Nothing in the app's verb list or your words matches "${escapeHtml(term)}". Open it on Pealim for the full table.</p></div>`;
     return;
   }
   try {
     const data = await fetchRelay(term);
     if (currentView !== 'lookup') return;
-    const results = (data.results || []).filter((r) => !builtIn.length || !builtIn.some((b) => normHe(b.inf) === normHe(r.forms && r.forms['INF-L'] ? r.forms['INF-L'].he : '')));
-    el('relayBox').innerHTML = results.length ? results.slice(0, 3).map(relayResultHtml).join('')
-      : (builtIn.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Pealim found nothing for "${escapeHtml(term)}". Check the spelling, or try the infinitive (with ל).</p></div>`);
+    relayResults = (data.results || []).filter((r) => r && r.forms && Object.keys(r.forms).length);
+    if (!relayResults.length) {
+      el('relayBox').innerHTML = choices.length || mine.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Pealim found nothing for "${escapeHtml(term)}". Check the spelling, or try the infinitive (with ל).</p></div>`;
+    } else if (relayResults.length === 1) {
+      el('relayBox').innerHTML = relayResultHtml(relayResults[0]);
+    } else {
+      el('relayBox').innerHTML = `<div class="label">On Pealim</div><div class="panel" style="padding:4px 14px">${relayResults.map((r, i) => `<div class="verb-li" data-relay="${i}"><span class="vl-he">${escapeHtml(r.title || '')}</span><span class="vl-en">${escapeHtml(r.meaning || '')}<br><span class="small">${escapeHtml(r.pos || '')}</span></span><span class="caret">›</span></div>`).join('')}</div>`;
+      el('relayBox').querySelectorAll('[data-relay]').forEach((row) => row.onclick = () => {
+        el('relayBox').innerHTML = relayResultHtml(relayResults[+row.dataset.relay]);
+        el('relayBox').scrollIntoView({ block: 'start' });
+      });
+    }
   } catch (e) {
-    el('relayBox').innerHTML = builtIn.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Couldn't reach Pealim just now (no connection?). Use the button below to open it directly.</p></div>`;
+    el('relayBox').innerHTML = choices.length || mine.length ? '' : `<div class="panel"><p class="muted" style="margin:0">Couldn't reach Pealim just now (no connection?). Use the button below to open it directly.</p></div>`;
   }
 }
 
