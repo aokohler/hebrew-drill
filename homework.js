@@ -42,10 +42,15 @@ function openHomework(setId) {
         <div class="hw-sec-count ${d === n ? 'done' : ''}">${d === n ? '✓' : `${d}/${n}`}</div></button>`;
     }).join('')}
     <div class="btn-row2" style="margin-top:8px">${c.done ? `<button class="btn ghost" id="hwAnswers">My answers</button>` : ''}<button class="btn" id="hwGo">${c.done === 0 ? 'Start' : c.done < c.total ? 'Continue' : 'Go through again'}</button></div>
+    ${hwSets().length > 1 ? `<div class="label" style="margin-top:22px">Other homework</div>${hwSets().filter((x) => x.id !== set.id).reverse().map((x) => {
+      const k = hwCount(x);
+      return `<button class="panel hw-sec hw-other" data-set="${x.id}"><div class="hw-sec-text"><div class="u-en">${escapeHtml(x.title)}</div></div><div class="hw-sec-count ${k.done === k.total ? 'done' : ''}">${k.done === k.total ? '✓' : `${k.done}/${k.total}`}</div></button>`;
+    }).join('')}` : ''}
   </div>`;
   s.hidden = false; s.scrollTop = 0;
   el('hwBack').onclick = () => { s.hidden = true; renderUlpan(); };
-  s.querySelectorAll('.hw-sec').forEach((b) => b.onclick = () => openHwSection(set, set.sections.find((x) => x.id === b.dataset.sec)));
+  s.querySelectorAll('.hw-sec[data-sec]').forEach((b) => b.onclick = () => openHwSection(set, set.sections.find((x) => x.id === b.dataset.sec)));
+  s.querySelectorAll('.hw-other').forEach((b) => b.onclick = () => openHomework(b.dataset.set));
   if (el('hwAnswers')) el('hwAnswers').onclick = () => hwSummary(set);
   el('hwGo').onclick = () => {
     if (c.done === c.total) { if (!confirm('Clear your answers and do the homework again?')) return; delete hwState[set.id]; hwSave(); return openHwSection(set, set.sections[0], 0); }

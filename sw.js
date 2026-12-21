@@ -1,5 +1,5 @@
 // Keeps the app working offline. Pages from other sites (Pealim) are never cached.
-const CACHE = 'hebrew-drill-v15';
+const CACHE = 'hebrew-drill-v16';
 const FILES = ['./', 'index.html', 'verbs.js', 'ulpan.js', 'ulpan.css', 'theme.css', 'ulpan-pack.enc.json', 'study.js', 'homework.js', 'motivate.js', 'push.js', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-latin-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-latin-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-latin-700-normal.woff2', 'fonts/frank-ruhl-libre-hebrew-500-normal.woff2', 'fonts/frank-ruhl-libre-latin-500-normal.woff2', 'fonts/frank-ruhl-libre-hebrew-700-normal.woff2', 'fonts/frank-ruhl-libre-latin-700-normal.woff2', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
