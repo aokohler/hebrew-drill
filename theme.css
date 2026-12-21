@@ -376,3 +376,6 @@ body.dark .tc-xp { color: #F4A261; }
 .week-xp span { font-size: 12px; color: var(--muted); }
 .saved-practise { padding: 4px 0 12px; }
 .saved-row .saved-row-go { background: none !important; border: none !important; padding: 8px 4px; cursor: pointer; font-family: inherit; white-space: nowrap; color: var(--accent); font-size: 13px; font-weight: 600; width: auto; height: auto; }
+.icon-btn svg { flex: none; min-width: 18px; min-height: 18px; }
+.x-card .icon-btn { width: 48px; height: 48px; }
+.x-card .icon-btn svg { width: 24px; height: 24px; }

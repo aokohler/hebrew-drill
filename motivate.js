@@ -55,7 +55,7 @@ renderSaved = function () {
 };
 function startSavedPractice() {
   const list = shuffle(savedPracticeCards()).sort((a, b) => getCardState(a.id).box - getCardState(b.id).box).slice(0, 12);
-  const items = list.map((c) => ({ t: 'card', card: c, dir: Math.random() < 0.5 ? 'heb2eng' : 'eng2heb' }));
+  const items = list.map((c) => ({ t: 'card', card: c, dir: 'eng2heb' }));
   runItems({ title: 'Saved words', items, onExit: closeSheet, onEnd: (r, t) => endScreen('Saved words', r, t, startSavedPractice) });
 }
 function closeSheet() { el('unitSheet').hidden = true; if (typeof renderTodayCard === 'function') renderTodayCard(); }

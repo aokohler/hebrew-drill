@@ -339,7 +339,7 @@ function todayItems() {
     due = due.concat(shuffle(fresh.length ? fresh : cards.filter((c) => !progress[c.id])).slice(0, 8 - due.length));
   }
   savedNew.concat(due.filter((c) => !savedNew.includes(c)).sort((a, b) => getCardState(a.id).box - getCardState(b.id).box)).slice(0, 8)
-    .forEach((c) => items.push({ t: 'card', card: c, dir: Math.random() < 0.5 ? 'heb2eng' : 'eng2heb' }));
+    .forEach((c) => items.push({ t: 'card', card: c, dir: 'eng2heb' })); // English on the front: recall the Hebrew
   // 5 booklet exercises: a unit due for review, else the current unit.
   const u = dueUnits()[0] || currentUnit();
   if (u) practiceSet(u, 5).forEach((q) => items.push({ ...q, unit: u.id }));
