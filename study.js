@@ -392,5 +392,5 @@ function syncPushStatus() { if (typeof pushSync === 'function') pushSync(); }
   renderTodayCard();
   // Keep the Today card fresh when coming back to the Cards tab.
   el('tabbar').addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b && b.dataset.view === 'cards') renderTodayCard(); });
-  setTimeout(renderTodayCard, 1500); // after the booklet unlocks
+  setTimeout(() => renderTodayCard(), 1500); // after the booklet unlocks (looked up at call time, so later add-ons apply)
 })();
