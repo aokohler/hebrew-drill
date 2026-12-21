@@ -329,12 +329,16 @@ function todayItems() {
   const items = [];
   // Up to 8 flashcards that are due, least-known first; if none are due, new words from the current unit.
   let due = cards.filter((c) => getCardState(c.id).dueAt <= now && progress[c.id]);
+  // Saved words you haven't practised yet come first, so starring a word means it gets learned.
+  const savedSet = new Set((savedWords || []).map((w) => stripNiqqud(w.heb)));
+  const savedNew = shuffle(cards.filter((c) => !progress[c.id] && savedSet.has(stripNiqqud(c.heb)))).slice(0, 4);
+  due = savedNew.concat(due.filter((c) => !savedNew.includes(c)));
   if (due.length < 8) {
     const cu = currentUnit();
     const fresh = cards.filter((c) => !progress[c.id] && (!cu || c.lesson === 'U:' + cu.id));
     due = due.concat(shuffle(fresh.length ? fresh : cards.filter((c) => !progress[c.id])).slice(0, 8 - due.length));
   }
-  due.sort((a, b) => getCardState(a.id).box - getCardState(b.id).box).slice(0, 8)
+  savedNew.concat(due.filter((c) => !savedNew.includes(c)).sort((a, b) => getCardState(a.id).box - getCardState(b.id).box)).slice(0, 8)
     .forEach((c) => items.push({ t: 'card', card: c, dir: Math.random() < 0.5 ? 'heb2eng' : 'eng2heb' }));
   // 5 booklet exercises: a unit due for review, else the current unit.
   const u = dueUnits()[0] || currentUnit();

@@ -632,18 +632,28 @@ function computeCards() {
     if (e && e.deleted) return;
     out.push(e ? { ...c, ...e } : c);
   });
+  // Saved (starred) words become cards of their own, so they get practised.
+  // A saved word that is already in the deck is not added twice.
+  const have = new Set(out.map((c) => stripNiqqud(c.heb)));
+  (savedWords || []).forEach((w) => {
+    const k = stripNiqqud(w.heb);
+    if (!w.eng || !k || have.has(k)) return;
+    have.add(k);
+    out.push({ id: 's:' + k, lesson: 'S', heb: w.heb, eng: w.eng });
+  });
   return out;
 }
 
 let packCards = [];
 let packUnitLabels = {}; // "U:<id>" -> label, in pack order
 function lessonLabel(n) {
+  if (n === 'S') return 'Saved words';
   if (typeof n === 'string' && n.startsWith('U:')) return 'Ulpan: ' + (packUnitLabels[n] || n.slice(2));
   return n === 0 ? 'Custom' : ('Lesson ' + n);
 }
 // Old lessons by number, then ulpan units in booklet order, then Custom.
 function lessonSort(a, b) {
-  const rank = (x) => (x === 0 ? 2 : (typeof x === 'string' ? 1 : 0));
+  const rank = (x) => (x === 'S' ? -1 : x === 0 ? 2 : (typeof x === 'string' ? 1 : 0));
   if (rank(a) !== rank(b)) return rank(a) - rank(b);
   if (rank(a) === 1) {
     const keys = Object.keys(packUnitLabels);
@@ -1772,7 +1782,7 @@ el('importDataInput').addEventListener('change', async (e) => {
 const SAVED_KEY = 'hebrew-vocab-saved-v1';
 const RECENT_KEY = 'hebrew-vocab-recent-v1';
 const RECENT_CAP = 10;
-let savedWords = []; // {heb, eng, ts}
+var savedWords = []; // {heb, eng, ts}  (var: computeCards reads it before this line runs)
 let recentSearches = []; // strings
 
 function stripNiqqud(s) {
@@ -1791,6 +1801,7 @@ function openPealim(term) {
 async function loadSavedAndRecent() {
   try { savedWords = JSON.parse((await Storage.get(SAVED_KEY)) || '[]'); } catch (e) { savedWords = []; }
   try { recentSearches = JSON.parse((await Storage.get(RECENT_KEY)) || '[]'); } catch (e) { recentSearches = []; }
+  rebuildCardPool();
 }
 async function saveSaved() { return verifiedSave(SAVED_KEY, JSON.stringify(savedWords)); }
 async function saveRecent() { try { await Storage.set(RECENT_KEY, JSON.stringify(recentSearches)); } catch (e) {} }
@@ -1807,6 +1818,8 @@ async function toggleSaved(heb, eng) {
   }
   const ok = await saveSaved();
   if (!ok) alert('⚠️ That change could not be saved on this device.');
+  rebuildCardPool();
+  if (typeof fillSavedMeanings === 'function') fillSavedMeanings();
   updateCardStar();
   updateSearchStar();
   if (!el('savedOverlay').hidden) renderSaved();
@@ -1851,9 +1864,9 @@ function renderSaved() {
     <div class="saved-row">
       <a href="${escapeHtml(pealimUrl(w.heb))}" data-lookup="${escapeHtml(w.heb)}">
         <div class="saved-row-heb">${escapeHtml(w.heb)}</div>
-        ${w.eng ? `<div class="saved-row-eng">${escapeHtml(w.eng)}</div>` : ''}
+        ${w.eng ? `<div class="saved-row-eng">${escapeHtml(w.eng)}</div>` : '<div class="saved-row-eng muted">Finding the meaning…</div>'}
       </a>
-      <span class="saved-row-go">Look up ›</span>
+      <button class="saved-row-go" data-lookup="${escapeHtml(w.heb)}">Look up ›</button>
       <button data-remove="${i}" aria-label="Remove ${escapeHtml(w.heb)}">🗑</button>
     </div>`).join('');
 }
@@ -1931,6 +1944,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.st
 <script src="ulpan.js"></script>
 <script src="study.js"></script>
 <script src="homework.js"></script>
+<script src="motivate.js"></script>
 <script src="push.js"></script>
 </body>
 </html>

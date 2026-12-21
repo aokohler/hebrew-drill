@@ -337,3 +337,42 @@ body.dark .history-badge { color: #0D1524; }
 .hw-mark { font-weight: 700; width: 18px; flex: none; }
 .hw-mark.ok { color: var(--good); } .hw-mark.no { color: var(--again); } .hw-mark.todo { color: var(--muted); }
 .hw-brk { color: var(--muted); font-size: 18px; white-space: nowrap; }
+
+/* ---------- Motivation: pops, streak chip, celebration ---------- */
+.fx-pop { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); z-index: 500;
+  background: var(--good); color: #fff; font-weight: 700; font-size: 16px; padding: 8px 16px; border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.18); pointer-events: none; white-space: nowrap; animation: fxPop 1.3s ease forwards; }
+.fx-pop.combo { background: #D9772B; }
+.fx-pop.goal, .fx-pop.big { background: var(--accent); font-size: 17px; padding: 10px 18px; animation-duration: 2.6s; }
+.fx-pop b { font-weight: 800; }
+@keyframes fxPop { 0% { opacity: 0; transform: translate(-50%, -10px) scale(.85); } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  22% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+.streak-chip { display: inline-flex; align-items: center; gap: 4px; color: #C2560F; background: color-mix(in srgb, #E8772B 16%, transparent); }
+.streak-chip.pending { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); }
+.chip-freeze { margin-left: 4px; color: #3B8FD0; font-size: 12px; }
+body.dark .streak-chip { color: #F4A261; }
+body.dark .streak-chip.pending { color: var(--muted); }
+.celebrate { text-align: center; position: relative; overflow: hidden; padding-top: 22px; }
+.cel-praise { font-family: var(--serif); font-size: 30px; font-weight: 700; color: var(--accent); }
+.cel-xp { font-size: 44px; font-weight: 800; line-height: 1.1; margin: 4px 0 14px; color: var(--ink); animation: celUp .5s ease both .1s; }
+.cel-xp span { font-size: 17px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+.cel-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cel-stats div { background: var(--accent-soft); border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; gap: 2px; }
+.cel-stats b { font-size: 20px; }
+.cel-stats span { font-size: 12px; color: var(--muted); }
+@keyframes celUp { from { opacity: 0; transform: translateY(8px) scale(.9); } to { opacity: 1; transform: none; } }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: confFall 1.6s ease-in forwards; }
+@keyframes confFall { 0% { opacity: 1; top: -12px; } 100% { opacity: 0; top: 105%; margin-left: 30px; } }
+@media (prefers-reduced-motion: reduce) { .fx-pop, .cel-xp { animation: none; } .confetti { display: none; } }
+.end-panel { padding: 14px; }
+.today-btns { margin-top: 12px; }
+.today-btns .btn { margin: 0; }
+.tc-xp { font-size: 13px; font-weight: 700; color: #C2560F; margin-top: 2px; }
+body.dark .tc-xp { color: #F4A261; }
+.week-xp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+.week-xp .wx { display: flex; flex-direction: column; }
+.week-xp b { font-size: 22px; }
+.week-xp span { font-size: 12px; color: var(--muted); }
+.saved-practise { padding: 4px 0 12px; }
+.saved-row .saved-row-go { background: none !important; border: none !important; padding: 8px 4px; cursor: pointer; font-family: inherit; white-space: nowrap; color: var(--accent); font-size: 13px; font-weight: 600; width: auto; height: auto; }
