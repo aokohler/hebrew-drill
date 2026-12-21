@@ -11,6 +11,26 @@ let soundOn = true;
 let combo = 0, lastAnswerAt = 0, sessionXp = 0;
 
 // ---------- fixes ----------
+// iPhone keyboard: Safari only opens the keyboard when a box is focused during a tap. The app used to
+// focus the next answer box by itself after a short delay; Safari then marks the box focused with no
+// keyboard, and a later tap on an already-focused box does nothing. On touch screens, focus now only
+// moves inside a tap or key press, and a tap on a box that is already focused re-focuses it.
+const TOUCH_SCREEN = window.matchMedia('(pointer: coarse)').matches;
+if (TOUCH_SCREEN) {
+  let inGesture = false;
+  ['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, () => {
+    inGesture = true; setTimeout(() => { inGesture = false; }, 0);
+  }, true));
+  const nativeFocus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (opts) {
+    if (!inGesture && this.matches('input, textarea')) return;
+    return nativeFocus.call(this, opts);
+  };
+  document.addEventListener('touchend', (e) => {
+    const box = e.target.closest && e.target.closest('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), textarea');
+    if (box && document.activeElement === box) { box.blur(); nativeFocus.call(box); }
+  }, true);
+}
 // A look-up from inside a panel (Saved words, History) used to open behind the panel.
 const _openLookupBase = openLookup;
 openLookup = function (term, exact) {
