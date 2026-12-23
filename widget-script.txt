@@ -1,0 +1,91 @@
+// Hebrew word widget for the Scriptable app.
+// A new word every hour, on the Home Screen or Lock Screen. Tap it for a quick five-question quiz.
+const WORDS_URL = "https://aokohler.github.io/hebrew-drill/widget-words.json"
+const fm = FileManager.local()
+const cache = fm.joinPath(fm.documentsDirectory(), "hebrew-widget-words.json")
+
+async function loadWords() {
+  try {
+    const r = new Request(WORDS_URL)
+    r.timeoutInterval = 8
+    const w = await r.loadJSON()
+    if (Array.isArray(w) && w.length > 20) { fm.writeString(cache, JSON.stringify(w)); return w }
+  } catch (e) {}
+  if (fm.fileExists(cache)) return JSON.parse(fm.readString(cache))
+  return [["שלום", "hello, peace"], ["תודה", "thanks"], ["מים", "water"], ["בית", "home"]]
+}
+// The same word for the whole hour, in a mixed order that visits every word.
+function wordOfHour(words) {
+  const h = Math.floor(Date.now() / 3600000)
+  let step = 389
+  while (words.length % step === 0) step += 2
+  return words[(h * step) % words.length]
+}
+function buildWidget(word) {
+  const [he, en] = word
+  const fam = config.widgetFamily || "small"
+  const w = new ListWidget()
+  w.url = "scriptable:///run/" + encodeURIComponent(Script.name())
+  const next = new Date()
+  next.setHours(next.getHours() + 1, 0, 5, 0)
+  w.refreshAfterDate = next
+  if (fam === "accessoryInline") { w.addText(he + " = " + en); return w }
+  const lock = fam.startsWith("accessory")
+  if (!lock) w.backgroundColor = Color.dynamic(new Color("#1C56C9"), new Color("#16233F"))
+  const add = (text, font, opacity, lines) => {
+    const t = w.addText(text)
+    t.font = font
+    t.lineLimit = lines
+    t.minimumScaleFactor = 0.5
+    t.centerAlignText()
+    if (!lock) t.textColor = new Color("#FFFFFF", opacity)
+  }
+  if (fam === "accessoryCircular") { w.addAccessoryWidgetBackground = true; add(he, Font.boldSystemFont(16), 1, 1); return w }
+  const big = lock ? 20 : fam === "small" ? 34 : 46
+  w.addSpacer()
+  add(he, Font.boldSystemFont(big), 1, 1)
+  w.addSpacer(lock ? 2 : 8)
+  add(en, Font.systemFont(lock ? 14 : fam === "small" ? 16 : 20), 0.9, 2)
+  w.addSpacer()
+  return w
+}
+function mix(list) {
+  const a = list.slice()
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+async function quiz(words, first) {
+  let right = 0
+  const asked = [first, ...mix(words.filter((w) => w !== first)).slice(0, 4)]
+  for (let i = 0; i < asked.length; i++) {
+    const [he, en] = asked[i]
+    const wrong = mix(words.filter((w) => w[1] !== en && w[0] !== he)).slice(0, 3)
+    const options = mix([asked[i], ...wrong])
+    const q = new Alert()
+    q.title = en
+    q.message = (i + 1) + " of " + asked.length
+    options.forEach((o) => q.addAction(o[0]))
+    q.addCancelAction("Stop")
+    const pick = await q.presentAlert()
+    if (pick < 0) return
+    const ok = options[pick][0] === he
+    if (ok) right++
+    const a = new Alert()
+    a.title = ok ? "נכון!" : "Not quite"
+    a.message = he + " = " + en
+    a.addAction(i + 1 < asked.length ? "Next" : "See score")
+    await a.presentAlert()
+  }
+  const end = new Alert()
+  end.title = right + " of " + asked.length
+  end.message = right === asked.length ? "כל הכבוד!" : "Good practice."
+  end.addAction("Again")
+  end.addCancelAction("Done")
+  if ((await end.presentAlert()) === 0) await quiz(words, mix(words)[0])
+}
+
+const words = await loadWords()
+const word = wordOfHour(words)
+if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(buildWidget(word))
+else await quiz(words, word)
+Script.complete()

@@ -347,3 +347,32 @@ importExtra = async function (x) { const ok = await _importBeforeWords(x); if (x
   if (m && TOUCH_SCREEN) { keysMode = m; el('keysNote').textContent = m === 'app' ? 'In the app' : 'Phone keyboard'; }
   document.querySelectorAll('input[lang=he]').forEach(prepBox);
 })();
+
+// ---------- widget (through the free Scriptable app, for iPhones that can't run Claude widgets) ----------
+let widgetCode = '';
+function openWidgetSheet() {
+  const s = el('unitSheet');
+  s.innerHTML = `<div class="sheet-inner"><div class="sheet-top"><button class="back-btn" id="wgBack">‹ Back</button></div>
+    <h2 style="margin:0 0 6px">Word widget</h2>
+    <p class="muted" style="margin:0 0 14px">A new Hebrew word every hour on your Home Screen or Lock Screen. Tap it for a five-question quiz.</p>
+    <div class="panel"><ol class="wg-steps">
+      <li>Install the free app <b>Scriptable</b>.<br><a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Open in the App Store</a></li>
+      <li>Copy the widget.<button class="btn wide" id="wgCopy" disabled>Loading…</button></li>
+      <li>In Scriptable, tap <b>+</b>, paste, then tap <b>Done</b>.</li>
+      <li>On your Home Screen, press and hold an empty spot, tap <b>+</b> (or <b>Edit</b>, then <b>Add Widget</b>), choose <b>Scriptable</b> and add the small one.</li>
+      <li>Press and hold the new widget, tap <b>Edit Widget</b>, and under <b>Script</b> choose the one you pasted.</li></ol></div>
+    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. The widget’s quiz is separate: it doesn’t count towards your streak here.</p></div>`;
+  s.hidden = false; s.scrollTop = 0;
+  el('wgBack').onclick = closeSheet;
+  const b = el('wgCopy');
+  // Loaded before the tap: iPhones only allow copying directly inside a tap.
+  fetch('widget-script.txt').then((r) => { if (!r.ok) throw 0; return r.text(); }).then((t) => { widgetCode = t; b.disabled = false; b.textContent = 'Copy the widget'; }).catch(() => { b.textContent = 'No connection. Go back and try again'; });
+  b.onclick = async () => { try { await navigator.clipboard.writeText(widgetCode); b.textContent = 'Copied'; toast('Copied. Now paste it in Scriptable'); } catch (e) { toast('Copying was blocked. Try again'); } };
+}
+(function addWidgetRow() {
+  const row = document.createElement('button');
+  row.className = 'menu-row'; row.id = 'widgetRow';
+  row.innerHTML = '<span>Widget</span><span class="mr-note">A word every hour</span>';
+  (el('keysToggle') || el('voiceToggle') || el('themeToggle')).after(row);
+  row.onclick = () => { el('menuOverlay').hidden = true; openWidgetSheet(); };
+})();
