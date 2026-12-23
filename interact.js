@@ -150,34 +150,38 @@ let homeQ = null, homeBusy = false;
 const homeSeen = [];
 function gradeCard(c, ok) {
   const st = getCardState(c.id);
-  // Choosing from four is easier than recalling, so it only moves a word through the first steps.
   let bx = st.box, due = st.dueAt;
-  if (!ok) { bx = 0; due = Date.now(); } else if (bx < 2) { bx++; due = Date.now() + INTERVALS[bx] * DAY; }
+  if (!ok) { bx = 0; due = Date.now(); }
+  else if (!progress[c.id] || due <= Date.now()) { bx = Math.min(INTERVALS.length - 1, bx + 1); due = Date.now() + INTERVALS[bx] * DAY; } // not due yet: leave its schedule alone
   progress[c.id] = { box: bx, dueAt: due };
   logHistoryEntry(c, ok ? 'good' : 'again');
   saveProgress(); saveHistory(); updateStats();
 }
+// The word the widget is showing this hour (same rule as widget-script.txt), so opening the app continues from it.
+let widgetWords = null, widgetHourDone = 0;
+const hourNow = () => Math.floor(Date.now() / 3600000);
+function widgetCard() {
+  if (!widgetWords || widgetHourDone === hourNow()) return null;
+  let step = 389;
+  while (widgetWords.length % step === 0) step += 2;
+  const w = widgetWords[(hourNow() * step) % widgetWords.length];
+  return cards.find((c) => c.heb === w[0] && c.eng === w[1]) || cards.find((c) => c.heb === w[0]) || null;
+}
 function nextHomeQ() {
+  const wc = widgetCard();
+  if (wc) { homeQ = { c: wc, widget: true }; homeSeen.push(wc.id); return; }
   const usable = cards.filter((c) => c.heb && c.eng && c.eng.length < 40 && hasHebrew(c.heb) && !homeSeen.includes(c.id));
-  if (usable.length < 4) { homeQ = null; return; }
+  if (!usable.length) { homeQ = null; return; }
   const saved = new Set((savedWords || []).map((w) => stripNiqqud(w.heb)));
   const now = Date.now(), cu = currentUnit();
   const pools = [
-    usable.filter((c) => progress[c.id] && getCardState(c.id).box < 2 && getCardState(c.id).dueAt <= now),
+    usable.filter((c) => progress[c.id] && getCardState(c.id).dueAt <= now),
     usable.filter((c) => !progress[c.id] && saved.has(stripNiqqud(c.heb))),
     usable.filter((c) => !progress[c.id] && cu && c.lesson === 'U:' + cu.id),
     usable.filter((c) => !progress[c.id] && String(c.lesson).startsWith('U:')), // checked booklet words before the old scanned list
     usable.filter((c) => !progress[c.id]), usable];
-  const c = pick(pools.find((p) => p.length));
-  const others = [];
-  const same = shuffle(usable.filter((x) => x.lesson === c.lesson)), rest = shuffle(usable.slice());
-  for (const x of same.concat(rest)) {
-    if (others.length === 3) break;
-    if ([c, ...others].some((y) => normHe(y.heb) === normHe(x.heb) || y.eng.trim().toLowerCase() === x.eng.trim().toLowerCase())) continue;
-    others.push(x);
-  }
-  homeQ = { c, o: shuffle([c, ...others]) };
-  homeSeen.push(c.id); if (homeSeen.length > 30) homeSeen.shift();
+  homeQ = { c: pick(pools.find((p) => p.length)) };
+  homeSeen.push(homeQ.c.id); if (homeSeen.length > 30) homeSeen.shift();
 }
 function drawHomeQ() {
   const card = el('todayCard');
@@ -189,20 +193,32 @@ function drawHomeQ() {
   }
   if (!homeQ) nextHomeQ();
   if (!homeQ) { box.remove(); return; }
-  const { c, o } = homeQ;
-  box.innerHTML = `<div class="hq-q">Which one is <b>${escapeHtml(c.eng)}</b>?</div>
-    <div class="hq-opts">${o.map((x, i) => `<button class="hq-opt he" data-i="${i}">${escapeHtml(x.heb)}</button>`).join('')}</div>`;
-  box.querySelectorAll('.hq-opt').forEach((b) => b.onclick = async () => {
+  const { c } = homeQ;
+  // English only: recalling the word teaches more than recognising it, so the Hebrew stays hidden until you've tried.
+  box.innerHTML = `<div class="hq-label">Say it in Hebrew</div><div class="hq-en">${escapeHtml(c.eng)}</div>
+    <div class="hq-ans" aria-live="polite">${homeQ.shown ? `<span class="hq-he he">${escapeHtml(c.heb)}</span>${speakBtn(c.heb)}` : ''}</div>
+    ${homeQ.shown ? '<div class="btn-row2"><button class="btn ghost" id="hqNo">Didn’t know</button><button class="btn hq-yes" id="hqYes">Knew it</button></div>' : '<button class="btn ghost wide" id="hqShow">Show the Hebrew</button>'}`;
+  if (!homeQ.shown) { el('hqShow').onclick = () => { homeQ.shown = true; drawHomeQ(); }; return; }
+  const answer = (ok) => {
     if (homeBusy) return;
     homeBusy = true;
-    const x = o[+b.dataset.i], ok = x === c;
-    box.querySelectorAll('.hq-opt').forEach((n) => { n.disabled = true; if (o[+n.dataset.i] === c) n.classList.add('right'); });
-    if (!ok) { b.classList.add('wrong'); box.querySelector('.hq-q').innerHTML = `${bidi(x.heb)} is “${escapeHtml(x.eng)}”`; }
+    if (homeQ.widget) widgetHourDone = hourNow();
     gradeCard(c, ok);
     logActivity('cards', ok);
-    setTimeout(() => { homeBusy = false; homeQ = null; renderTodayCard(); }, ok ? 900 : 2400);
-  });
+    setTimeout(() => { homeBusy = false; homeQ = null; renderTodayCard(); }, 350);
+  };
+  el('hqNo').onclick = () => answer(false);
+  el('hqYes').onclick = () => answer(true);
 }
+fetch('widget-words.json').then((r) => r.json()).then((w) => {
+  widgetWords = w;
+  if (homeQ && !homeQ.shown && !homeQ.widget && widgetCard()) { homeQ = null; renderTodayCard(); }
+}).catch(() => {});
+// Coming back to the app in a new hour: show the widget's new word, unless you're in the middle of one.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || homeBusy || (homeQ && homeQ.shown) || !widgetCard() || currentView !== 'cards') return;
+  homeQ = null; renderTodayCard();
+});
 const _renderTodayBeforeQ = renderTodayCard;
 renderTodayCard = function () { if (homeBusy && el('homeQ')) return; _renderTodayBeforeQ(); drawHomeQ(); simplifyHome(); };
 
@@ -354,19 +370,20 @@ function openWidgetSheet() {
   const s = el('unitSheet');
   s.innerHTML = `<div class="sheet-inner"><div class="sheet-top"><button class="back-btn" id="wgBack">‹ Back</button></div>
     <h2 style="margin:0 0 6px">Word widget</h2>
-    <p class="muted" style="margin:0 0 14px">A new word every hour on your Home Screen or Lock Screen, in English only. Say the Hebrew yourself, then tap: it opens Quick practice, starting with that word.</p>
+    <p class="muted" style="margin:0 0 14px">A new word every hour on your Home Screen or Lock Screen, in English only. Say the Hebrew yourself, then tap: the app opens on that same word so you can check.</p>
     <div class="panel"><ol class="wg-steps">
       <li>Install the free app <b>Scriptable</b>.<br><a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Open in the App Store</a></li>
+      <li>Make the shortcut that opens this app. In Apple’s <b>Shortcuts</b> app tap <b>+</b>, add the action <b>Open App</b>, tap <b>App</b> and choose this app (<b>Hebrew Drill</b>, unless you renamed the icon). Name the shortcut exactly <b>Hebrew</b> and tap <b>Done</b>.</li>
       <li>Copy the widget.<button class="btn wide" id="wgCopy" disabled>Loading…</button></li>
       <li>In Scriptable, tap <b>+</b>, paste, then tap <b>Done</b>. Already have an older version? Open it, select all and paste over it instead.</li>
       <li>On your Home Screen, press and hold an empty spot, tap <b>+</b> (or <b>Edit</b>, then <b>Add Widget</b>), choose <b>Scriptable</b> and add the small one.</li>
       <li>Press and hold the new widget, tap <b>Edit Widget</b>, and under <b>Script</b> choose the one you pasted.</li></ol></div>
-    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. The widget opens Safari, and Backup and sync brings what you do there back into this app. The copied text contains your study key, so don’t share it.</p></div>`;
+    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. If tapping the widget says the shortcut can’t be found, check that it’s named exactly Hebrew.</p></div>`;
   s.hidden = false; s.scrollTop = 0;
   el('wgBack').onclick = closeSheet;
   const b = el('wgCopy');
   // Loaded before the tap: iPhones only allow copying directly inside a tap.
-  fetch('widget-script.txt').then((r) => { if (!r.ok) throw 0; return r.text(); }).then(async (t) => { const k = await loadJson(STUDY_KEY_KEY, ''); widgetCode = /^[a-z0-9-]+$/.test(k || '') ? t.replace('const APP_KEY = ""', `const APP_KEY = "${k}"`) : t; b.disabled = false; b.textContent = 'Copy the widget'; }).catch(() => { b.textContent = 'No connection. Go back and try again'; });
+  fetch('widget-script.txt').then((r) => { if (!r.ok) throw 0; return r.text(); }).then((t) => { widgetCode = t; b.disabled = false; b.textContent = 'Copy the widget'; }).catch(() => { b.textContent = 'No connection. Go back and try again'; });
   b.onclick = async () => { try { await navigator.clipboard.writeText(widgetCode); b.textContent = 'Copied'; toast('Copied. Now paste it in Scriptable'); } catch (e) { toast('Copying was blocked. Try again'); } };
 }
 (function addWidgetRow() {

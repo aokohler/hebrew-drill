@@ -457,3 +457,8 @@ body.keys-on:has(#unitSheet[hidden]) { padding-bottom: 270px; }
 .wg-steps { margin: 0; padding-left: 22px; line-height: 1.5; } .wg-steps li { margin-bottom: 14px; } .wg-steps .btn { margin-top: 8px; } .wg-steps a { color: var(--accent); }
 .sy-day { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); color: var(--ink); } .sy-day:first-child { border-top: none; } .sy-day .btn { min-height: 44px; }
 .go-cover { position: fixed; inset: 0; z-index: 400; background: var(--bg); color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; } .go-cover p { margin: 0; } .go-he { font-family: var(--serif); font-size: 44px; font-weight: 700; color: var(--ink); }
+.hq-label { font-size: 14px; color: var(--muted); text-align: center; }
+.hq-en { font-size: 26px; font-weight: 700; text-align: center; line-height: 1.25; margin: 4px 0 6px; }
+.hq-ans { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.hq-he { font-family: var(--serif); font-size: 34px; font-weight: 700; }
+#homeQ .btn { min-height: 52px; } #homeQ .hq-yes { background: var(--good); }
