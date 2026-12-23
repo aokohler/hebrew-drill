@@ -204,7 +204,45 @@ function drawHomeQ() {
   });
 }
 const _renderTodayBeforeQ = renderTodayCard;
-renderTodayCard = function () { if (homeBusy && el('homeQ')) return; _renderTodayBeforeQ(); drawHomeQ(); };
+renderTodayCard = function () { if (homeBusy && el('homeQ')) return; _renderTodayBeforeQ(); drawHomeQ(); simplifyHome(); };
+
+// Home: one question, one big button, three rows. The full flashcard deck opens on its own.
+function simplifyHome() {
+  const n = (activity[dayKey()] || { n: 0 }).n;
+  const sub = document.querySelector('#todayCard .tc-text .small');
+  if (sub) sub.textContent = n >= dailyGoal ? 'Daily goal reached' : n ? `${n} of ${dailyGoal} answers today` : 'One answer starts your day';
+  const quick = el('quickGo'), full = el('todayGo');
+  if (quick && full) {
+    quick.textContent = 'Practise · 2 min'; full.textContent = 'Longer session · 10 min';
+    quick.parentElement.className = 'home-go'; quick.parentElement.prepend(quick);
+    full.className = 'home-long';
+  }
+  let rows = el('homeRows');
+  if (!rows) { rows = document.createElement('div'); rows.id = 'homeRows'; rows.className = 'panel home-rows'; el('todayCard').after(rows); }
+  const set = hwSets()[hwSets().length - 1], hc = set && hwCount(set), w = wordCounts(wordRows());
+  const row = (id, title, note) => `<button class="home-row" id="${id}"><span>${title}</span><span class="hr-note">${note}</span><span class="caret" aria-hidden="true">›</span></button>`;
+  rows.innerHTML = (set && hc.done < hc.total ? row('hrHomework', 'Homework', `${escapeHtml(set.title)}, ${hc.done} of ${hc.total}`) : '')
+    + row('hrWords', 'My words', w.tricky ? `${w.tricky} tricky, ${w.learning} learning` : `${w.learning} learning`)
+    + row('hrDeck', 'Flashcards', 'Browse by lesson');
+  if (el('hrHomework')) el('hrHomework').onclick = () => openHomework(set.id);
+  el('hrWords').onclick = () => openWords();
+  el('hrDeck').onclick = () => openDeck(true);
+}
+function openDeck(open) {
+  el('deckBox').hidden = !open;
+  if (el('todayCard')) el('todayCard').hidden = open;
+  if (el('homeRows')) el('homeRows').hidden = open;
+  window.scrollTo(0, 0);
+  if (!open) renderTodayCard();
+}
+el('deckClose').onclick = () => openDeck(false);
+el('tabbar').addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b && b.dataset.view === 'cards') openDeck(false); });
+const _homeworkBack = openHomework;
+openHomework = function (id) {
+  _homeworkBack(id);
+  const home = currentView === 'cards', b = el('hwBack');
+  if (home && b) { b.textContent = '‹ Home'; b.onclick = closeSheet; }
+};
 
 // ---------- My words ----------
 function wordRows() {

@@ -351,6 +351,7 @@ function openUnit(id) {
     el('lessonFilter').value = 'U:' + u.id;
     el('lessonFilter').dispatchEvent(new Event('change'));
     showView('cards');
+    if (typeof openDeck === 'function') openDeck(true);
   };
 }
 function closeSheet() { el('unitSheet').hidden = true; el('unitSheet').innerHTML = ''; if (currentView === 'ulpan') renderUlpan(); }
