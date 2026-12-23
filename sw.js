@@ -1,9 +1,9 @@
 // Keeps the app working offline. Pages from other sites (Pealim) are never cached.
-const CACHE = 'hebrew-drill-v20';
+const CACHE = 'hebrew-drill-v21';
 const FILES = ['./', 'index.html', 'verbs.js', 'ulpan.js', 'ulpan.css', 'theme.css', 'ulpan-pack.enc.json', 'study.js', 'homework.js', 'motivate.js', 'voice.js', 'interact.js', 'push.js', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-latin-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-latin-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-latin-700-normal.woff2', 'fonts/frank-ruhl-libre-hebrew-500-normal.woff2', 'fonts/frank-ruhl-libre-latin-500-normal.woff2', 'fonts/frank-ruhl-libre-hebrew-700-normal.woff2', 'fonts/frank-ruhl-libre-latin-700-normal.woff2', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' }) // always ask the server, not the phone's 10-minute copy
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));

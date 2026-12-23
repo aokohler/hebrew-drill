@@ -450,7 +450,7 @@
     <button class="menu-row" id="historyToggle"><span>Study history</span><span class="mr-note">Every card you graded</span></button>
     <button class="menu-row" id="themeToggle"><span id="themeLabel">Dark mode</span><span class="mr-note" id="themeNote">Off</span></button>
     <button class="menu-row danger" id="resetProgress"><span>Reset card progress</span><span class="mr-note">Starts every card from new</span></button>
-    <div class="app-version" id="appVersion">Version 20</div>
+    <div class="app-version" id="appVersion">Version 21</div>
   </div>
 </div>
 <input type="file" accept="application/json,.json" id="packInput" hidden>
@@ -3122,8 +3122,21 @@ el('savedList').addEventListener('click', async (e) => {
   if (w) await toggleSaved(w.heb);
 });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.storage) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1') && !window.storage) {
+  const hadVersion = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    const look = () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); };
+    document.addEventListener('visibilitychange', look); // iPhones keep the app frozen, so check on every return
+    window.addEventListener('pageshow', look);
+  }).catch(() => {});
+  // A new version is ready: load it now, or as soon as the open exercise is closed.
+  let updating = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadVersion || updating) return;
+    updating = true;
+    const busy = () => !el('unitSheet').hidden || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || (typeof homeBusy !== 'undefined' && homeBusy);
+    const t = setInterval(() => { if (!busy()) { clearInterval(t); location.reload(); } }, 800);
+  });
 }
 
 (async function init() {
