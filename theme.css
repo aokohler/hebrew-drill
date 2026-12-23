@@ -462,3 +462,8 @@ body.keys-on:has(#unitSheet[hidden]) { padding-bottom: 270px; }
 .hq-ans { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 12px; }
 .hq-he { font-family: var(--serif); font-size: 34px; font-weight: 700; }
 #homeQ .btn { min-height: 52px; } #homeQ .hq-yes { background: var(--good); }
+.focus-btn, .fc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; background: none; border: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: 56px; padding: 8px 2px; }
+.focus-btn { margin-top: 8px; }
+.fc-text { display: flex; flex-direction: column; min-width: 0; } .fc-text small { color: var(--muted); font-size: 14px; } .fc-text b { font-size: 17px; }
+.fc-change { color: var(--accent); font-weight: 600; font-size: 15px; } .fc-row { border-top: 1px solid var(--border); } .fc-row:first-child { border-top: none; }
+.fc-n { color: var(--muted); font-size: 14px; white-space: nowrap; } .fc-row.on b, .fc-row.on .fc-n { color: var(--accent); }

@@ -8,7 +8,7 @@ const SYNC_KINDS = {
   'hebrew-vocab-edits-v1': 'map', 'hebrew-vocab-custom-v1': 'list:id', 'hebrew-vocab-saved-v1': 'list:heb', 'hebrew-my-verbs-v1': 'list:inf',
   'hebrew-activity-v1': 'count', 'hebrew-verb-stats-v1': 'count', 'hebrew-word-stats-v1': 'count',
   'hebrew-quiz-scores-v1': 'quiz', 'hebrew-unit-progress-v1': 'unit', 'hebrew-homework-v1': 'homework',
-  'hebrew-streak-freeze-v1': 'freeze', 'hebrew-daily-goal-v1': 'one', 'hebrew-last-unit-v1': 'one',
+  'hebrew-streak-freeze-v1': 'freeze', 'hebrew-daily-goal-v1': 'one', 'hebrew-last-unit-v1': 'one', 'hebrew-focus-v1': 'one',
 };
 const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const same = (a, b) => a === b || (a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b));

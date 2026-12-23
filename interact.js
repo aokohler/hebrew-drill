@@ -157,20 +157,14 @@ function gradeCard(c, ok) {
   logHistoryEntry(c, ok ? 'good' : 'again');
   saveProgress(); saveHistory(); updateStats();
 }
-// The word the widget is showing this hour (same rule as widget-script.txt), so opening the app continues from it.
-let widgetWords = null, widgetHourDone = 0;
-const hourNow = () => Math.floor(Date.now() / 3600000);
-function widgetCard() {
-  if (!widgetWords || widgetHourDone === hourNow()) return null;
-  let step = 389;
-  while (widgetWords.length % step === 0) step += 2;
-  const w = widgetWords[(hourNow() * step) % widgetWords.length];
-  return cards.find((c) => c.heb === w[0] && c.eng === w[1]) || cards.find((c) => c.heb === w[0]) || null;
-}
 function nextHomeQ() {
-  const wc = widgetCard();
-  if (wc) { homeQ = { c: wc, widget: true }; homeSeen.push(wc.id); return; }
   const usable = cards.filter((c) => c.heb && c.eng && c.eng.length < 40 && hasHebrew(c.heb) && !homeSeen.includes(c.id));
+  if (focusId() !== 'all') { // a topic is chosen: only its words
+    const list = focusOrder(focusCards()), c = list.find((x) => !homeSeen.includes(x.id)) || list[0];
+    homeQ = c ? { c } : null;
+    if (c) { homeSeen.push(c.id); if (homeSeen.length > Math.min(30, list.length - 1)) homeSeen.shift(); }
+    return;
+  }
   if (!usable.length) { homeQ = null; return; }
   const saved = new Set((savedWords || []).map((w) => stripNiqqud(w.heb)));
   const now = Date.now(), cu = currentUnit();
@@ -202,7 +196,6 @@ function drawHomeQ() {
   const answer = (ok) => {
     if (homeBusy) return;
     homeBusy = true;
-    if (homeQ.widget) widgetHourDone = hourNow();
     gradeCard(c, ok);
     logActivity('cards', ok);
     setTimeout(() => { homeBusy = false; homeQ = null; renderTodayCard(); }, 350);
@@ -210,15 +203,6 @@ function drawHomeQ() {
   el('hqNo').onclick = () => answer(false);
   el('hqYes').onclick = () => answer(true);
 }
-fetch('widget-words.json').then((r) => r.json()).then((w) => {
-  widgetWords = w;
-  if (homeQ && !homeQ.shown && !homeQ.widget && widgetCard()) { homeQ = null; renderTodayCard(); }
-}).catch(() => {});
-// Coming back to the app in a new hour: show the widget's new word, unless you're in the middle of one.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || homeBusy || (homeQ && homeQ.shown) || !widgetCard() || currentView !== 'cards') return;
-  homeQ = null; renderTodayCard();
-});
 const _renderTodayBeforeQ = renderTodayCard;
 renderTodayCard = function () { if (homeBusy && el('homeQ')) return; _renderTodayBeforeQ(); drawHomeQ(); simplifyHome(); };
 
@@ -229,20 +213,21 @@ function simplifyHome() {
   if (sub) sub.textContent = n >= dailyGoal ? 'Daily goal reached' : n ? `${n} of ${dailyGoal} answers today` : 'One answer starts your day';
   const quick = el('quickGo'), full = el('todayGo');
   if (quick && full) {
-    quick.textContent = 'Practise · 2 min'; full.textContent = 'Longer session · 10 min';
+    quick.textContent = 'Practise · 2 min';
     quick.parentElement.className = 'home-go'; quick.parentElement.prepend(quick);
-    full.className = 'home-long';
+    full.className = 'home-long'; full.hidden = true;
+    const f = document.createElement('button');
+    f.id = 'focusBtn'; f.className = 'focus-btn'; f.innerHTML = focusLine(); f.onclick = openFocus;
+    quick.after(f);
   }
   let rows = el('homeRows');
   if (!rows) { rows = document.createElement('div'); rows.id = 'homeRows'; rows.className = 'panel home-rows'; el('todayCard').after(rows); }
   const set = hwSets()[hwSets().length - 1], hc = set && hwCount(set), w = wordCounts(wordRows());
   const row = (id, title, note) => `<button class="home-row" id="${id}"><span>${title}</span><span class="hr-note">${note}</span><span class="caret" aria-hidden="true">›</span></button>`;
   rows.innerHTML = (set && hc.done < hc.total ? row('hrHomework', 'Homework', `${escapeHtml(set.title)}, ${hc.done} of ${hc.total}`) : '')
-    + row('hrWords', 'My words', w.tricky ? `${w.tricky} tricky, ${w.learning} learning` : `${w.learning} learning`)
-    + row('hrDeck', 'Flashcards', 'Browse by lesson');
+    + row('hrWords', 'My words', w.tricky ? `${w.tricky} tricky, ${w.learning} learning` : `${w.learning} learning`);
   if (el('hrHomework')) el('hrHomework').onclick = () => openHomework(set.id);
   el('hrWords').onclick = () => openWords();
-  el('hrDeck').onclick = () => openDeck(true);
 }
 function openDeck(open) {
   el('deckBox').hidden = !open;
@@ -258,6 +243,60 @@ openHomework = function (id) {
   _homeworkBack(id);
   const home = currentView === 'cards', b = el('hwBack');
   if (home && b) { b.textContent = '‹ Home'; b.onclick = closeSheet; }
+};
+
+// ---------- what to practise: one chapter's words, or everything ----------
+const FOCUS_KEY = 'hebrew-focus-v1';
+let focus = null; // a topic's id, 'S' for saved words, 'all', or null: not chosen yet
+const DEFAULT_FOCUS = 'apartment'; // the chapter you're on in class
+function focusTopics() { return pack ? pack.units.filter((u) => u.kind === 'topic' && !u.id.startsWith('dict-') && (u.words || []).length >= 5).sort((a, b) => a.pages[0] - b.pages[0]) : []; }
+function focusId() { const f = focus || DEFAULT_FOCUS; return f === 'S' ? (cards.some((c) => c.lesson === 'S') ? 'S' : 'all') : focusTopics().some((u) => u.id === f) ? f : 'all'; }
+function focusCards(id) {
+  id = id || focusId();
+  if (id === 'S') return cards.filter((c) => c.lesson === 'S');
+  const u = pack && pack.units.find((x) => x.id === id);
+  if (!u) return cards;
+  const off = new Set(u.words.filter((w) => w.off).map((w) => w.he));
+  return cards.filter((c) => c.lesson === 'U:' + id && !off.has(c.heb));
+}
+const knownIn = (list) => list.filter((c) => progress[c.id] && progress[c.id].box >= 1).length;
+// Missed and due words first, then new ones in the book's order, then the ones coming up soonest.
+function focusOrder(list) {
+  const now = Date.now(), seen = list.filter((c) => progress[c.id]);
+  const due = seen.filter((c) => progress[c.id].dueAt <= now).sort((a, b) => progress[a.id].box - progress[b.id].box);
+  return due.concat(list.filter((c) => !progress[c.id]), seen.filter((c) => progress[c.id].dueAt > now).sort((a, b) => progress[a.id].dueAt - progress[b.id].dueAt));
+}
+const shortTopic = (u) => u.en.replace(/^Looking for an apartment$/, 'Apartments');
+const pagesOf = (u) => (u.pages[0] === u.pages[1] ? `p. ${u.pages[0]}` : `pages ${u.pages[0]}–${u.pages[1]}`);
+function focusLine() {
+  const id = focusId(), u = pack && pack.units.find((x) => x.id === id), list = focusCards();
+  const name = id === 'all' ? 'All words' : id === 'S' ? 'Saved words' : shortTopic(u);
+  return `<span class="fc-text"><b>${escapeHtml(name)}</b><small>${id === 'all' ? 'Everything in the app' : `${u ? pagesOf(u) + ' · ' : ''}${knownIn(list)} of ${list.length} known`}</small></span><span class="fc-change">Change</span>`;
+}
+function openFocus() {
+  const s = el('unitSheet'), now = focusId();
+  const row = (id, name, note, list) => { const k = knownIn(list); return `<button class="fc-row ${id === now ? 'on' : ''}" data-f="${id}"><span class="fc-text"><b>${escapeHtml(name)}</b><small>${note}</small></span><span class="fc-n">${id === now ? '✓ ' : ''}${k} of ${list.length}</span></button>`; };
+  s.innerHTML = `<div class="sheet-inner"><div class="sheet-top"><button class="back-btn" id="fcBack">‹ Home</button></div>
+    <h2 style="margin:0 0 12px">What are you practising?</h2><div class="panel" style="padding:4px 16px">
+    ${focusTopics().map((u) => row(u.id, shortTopic(u), pagesOf(u), focusCards(u.id))).join('')}
+    ${cards.some((c) => c.lesson === 'S') ? row('S', 'Saved words', 'Words you starred', focusCards('S')) : ''}
+    ${row('all', 'All words', 'Everything in the app', cards)}</div></div>`;
+  s.hidden = false; s.scrollTop = 0;
+  el('fcBack').onclick = closeSheet;
+  s.querySelectorAll('[data-f]').forEach((b) => b.onclick = async () => { focus = b.dataset.f; homeQ = null; homeSeen.length = 0; await saveJson(FOCUS_KEY, focus); closeSheet(); });
+}
+// With a topic chosen, the Practise button uses only its words: five to recall, then three of them to spell.
+const _startQuickAll = startQuick;
+startQuick = function (first) {
+  first = first && first.heb ? first : null;
+  if (focusId() === 'all') return _startQuickAll(first);
+  let list = focusOrder(focusCards()).slice(0, 5);
+  if (first) list = [first, ...list.filter((c) => c.id !== first.id)].slice(0, 5);
+  const plain = (c) => /^[א-ת]{2,9}$/.test(c.heb);
+  const spell = shuffle(list.filter(plain)).slice(0, 3);
+  const title = focusId() === 'S' ? 'Saved words' : shortTopic(pack.units.find((u) => u.id === focusId()));
+  runItems({ title, items: list.map((c) => ({ t: 'card', card: c, dir: 'eng2heb' })).concat(spell.map((c) => ({ t: 'type', q: c.eng, a: c.heb }))),
+    onExit: closeSheet, onEnd: (r, t) => endScreen(title, r, t, () => startQuick()) });
 };
 
 // ---------- My words ----------
@@ -357,7 +396,15 @@ const _exportBeforeWords = exportExtra;
 exportExtra = async function () { return { ...(await _exportBeforeWords()), wordStats }; };
 const _importBeforeWords = importExtra;
 importExtra = async function (x) { const ok = await _importBeforeWords(x); if (x && x.wordStats) { wordStats = x.wordStats; await saveJson(WORDSTATS_KEY, wordStats); } return ok; };
+(function addDeckRow() {
+  const row = document.createElement('button');
+  row.className = 'menu-row'; row.id = 'deckRow';
+  row.innerHTML = '<span>All flashcards</span><span class="mr-note">Browse and edit</span>';
+  el('savedToggle').after(row);
+  row.onclick = () => { el('menuOverlay').hidden = true; showView('cards'); openDeck(true); };
+})();
 (async function initInteract() {
+  focus = await loadJson(FOCUS_KEY, null);
   wordStats = await loadJson(WORDSTATS_KEY, {}) || {};
   const m = await loadJson(KEYS_KEY, null);
   if (m && TOUCH_SCREEN) { keysMode = m; el('keysNote').textContent = m === 'app' ? 'In the app' : 'Phone keyboard'; }
