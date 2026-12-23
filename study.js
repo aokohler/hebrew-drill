@@ -112,7 +112,15 @@ function playItem(box, item, done) {
     fb.innerHTML = `<div class="feedback ${ok ? 'ok' : 'no'}"><div class="fb-title">${ok ? 'Correct' : 'Not quite'}</div>${correctHtml || ''}</div>
       <button class="btn wide x-next" style="margin-top:12px">Next</button>`;
     const nx = fb.querySelector('.x-next');
-    nx.onclick = () => done(ok);
+    let left = false;
+    nx.onclick = () => { if (left) return; left = true; done(ok); };
+    if (typeof noteItem === 'function') noteItem(item, ok);
+    // Right answer: move on by itself, unless you touch the result (to listen or read).
+    if (ok) {
+      nx.classList.add('auto');
+      const t = setTimeout(() => { if (nx.isConnected && !el('unitSheet').hidden) nx.click(); }, 2000);
+      fb.addEventListener('pointerdown', () => { clearTimeout(t); nx.classList.remove('auto'); }, { once: true });
+    }
     revealIntoView(fb, '.x-next');
   };
   const typed = (placeholder) => `<form class="x-form" autocomplete="off"><input class="q-input x-in" lang="he" dir="rtl" placeholder="${placeholder}" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn wide" style="margin-top:10px">Check</button></form>`;

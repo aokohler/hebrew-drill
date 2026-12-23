@@ -1,0 +1,311 @@
+// Easier, more hands-on practice, and word tracking.
+//  - Hebrew keys inside the app, so answers never depend on the phone's keyboard
+//  - letter tiles for single answers, tap/swipe flashcards, automatic "Next" after a right answer
+//  - a question to answer straight from the home screen
+//  - "My words": every word, how well you know it, and what trips you up
+const KEYS_KEY = 'hebrew-keys-v1';        // 'app' | 'phone'
+const WORDSTATS_KEY = 'hebrew-word-stats-v1'; // exercise results per word: { word: {r, w, last} }
+let keysMode = TOUCH_SCREEN ? 'app' : 'phone';
+let wordStats = {};
+
+// ---------- Hebrew keys ----------
+const HEB_ROWS = ['קראטוןםפ', 'שדגכעיחלךף', 'זסבהנמצתץ'];
+const isHebBox = (n) => !!(n && n.matches && n.matches('input[lang=he]'));
+let keyTarget = null;
+const keyPanel = document.createElement('div');
+keyPanel.className = 'heb-keys'; keyPanel.id = 'hebKeys'; keyPanel.hidden = true;
+keyPanel.innerHTML = HEB_ROWS.map((r, i) => `<div class="hk-row">${[...r].map((c) => `<button type="button" tabindex="-1" data-key="${c}">${c}</button>`).join('')}${i === 0 ? '<button type="button" tabindex="-1" class="hk-wide" data-key="del" aria-label="Delete">⌫</button>' : ''}</div>`).join('')
+  + `<div class="hk-row"><button type="button" tabindex="-1" class="hk-wide" data-key="phone">Phone keys</button><button type="button" tabindex="-1" class="hk-space" data-key=" " aria-label="Space">space</button><button type="button" tabindex="-1" class="hk-go" data-key="go">Next</button></div>`;
+document.body.appendChild(keyPanel);
+function prepBox(n) { const own = keysMode === 'app'; n.readOnly = own; n.inputMode = own ? 'none' : 'text'; }
+function hideKeys() { keyPanel.hidden = true; document.body.classList.remove('keys-on'); if (keyTarget) keyTarget.classList.remove('key-target'); keyTarget = null; }
+function showKeys(n) {
+  if (keyTarget && keyTarget !== n) keyTarget.classList.remove('key-target');
+  keyTarget = n; n.classList.add('key-target');
+  keyPanel.hidden = false; document.body.classList.add('keys-on');
+  setTimeout(() => {
+    if (keyTarget !== n) return;
+    const over = n.getBoundingClientRect().bottom + 24 - keyPanel.getBoundingClientRect().top;
+    if (over > 0) (n.closest('.sheet') || window).scrollBy({ top: over, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }, 40);
+}
+// The box must be marked before it gets focus, or the phone opens its own keyboard.
+new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+  if (n.nodeType !== 1) return;
+  if (isHebBox(n)) prepBox(n); else n.querySelectorAll('input[lang=he]').forEach(prepBox);
+}))).observe(document.body, { childList: true, subtree: true });
+document.addEventListener('focusin', (e) => {
+  if (keysMode === 'app' && isHebBox(e.target)) { prepBox(e.target); showKeys(e.target); }
+  else if (!keyPanel.contains(e.target)) hideKeys();
+});
+document.addEventListener('focusout', () => setTimeout(() => { if (keyTarget && document.activeElement !== keyTarget) hideKeys(); }, 0));
+keyPanel.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the box focused
+keyPanel.addEventListener('mousedown', (e) => e.preventDefault());
+keyPanel.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-key]');
+  const n = keyTarget;
+  if (!b || !n) return;
+  const k = b.dataset.key;
+  if (k === 'phone') { setKeysMode('phone'); n.blur(); n.focus(); return; }
+  if (k === 'go') {
+    const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    if (n.dispatchEvent(ev) && n.form) n.form.requestSubmit(); // several boxes: Enter moves on; last box: check
+    return;
+  }
+  n.value = k === 'del' ? [...n.value].slice(0, -1).join('') : n.value + k;
+  n.dispatchEvent(new Event('input', { bubbles: true }));
+});
+async function setKeysMode(m) {
+  keysMode = m;
+  hideKeys();
+  document.querySelectorAll('input[lang=he]').forEach(prepBox);
+  if (el('keysNote')) el('keysNote').textContent = m === 'app' ? 'In the app' : 'Phone keyboard';
+  await saveJson(KEYS_KEY, m);
+}
+
+// ---------- word stats from exercises ----------
+function noteWord(heb, ok) {
+  const k = normHe(heb);
+  if (!k) return;
+  const s = wordStats[k] = wordStats[k] || { r: 0, w: 0 };
+  s[ok ? 'r' : 'w']++; s.last = Date.now();
+}
+function noteItem(item, ok) {
+  if (item.t === 'match') { if (ok) item.pairs.forEach((p) => noteWord(p[0], true)); }
+  else if (item.verb) noteWord(item.verb.inf || item.verb, ok);
+  else if (typeof item.a === 'string' && hasHebrew(item.a)) noteWord(item.a, ok);
+  else return;
+  saveJson(WORDSTATS_KEY, wordStats);
+}
+
+// ---------- exercises: tiles, tap and swipe ----------
+const _playItemBase = playItem;
+playItem = function (box, item, done) {
+  _playItemBase(box, item, done);
+  playItem.current = item;
+  if (item.t === 'card') cardGestures(box);
+  const input = box.querySelector('.x-in');
+  if (input && keysMode === 'app') letterTiles(box, input, item);
+};
+function letterTiles(box, input, item) {
+  const answer = String(item.a || '').replace(/[\u0591-\u05C7]/g, '').trim();
+  const letters = [...answer].filter((c) => /[א-ת]/.test(c));
+  if (!letters.length || letters.length > 14) return;
+  const extra = shuffle([...'אבגדהוחיכלמנרשת'].filter((c) => !letters.includes(c))).slice(0, letters.length > 7 ? 2 : 3);
+  const tiles = shuffle(letters.concat(extra)).map((c) => ({ c, used: false }));
+  const spaced = /\s/.test(answer);
+  let picked = [];
+  const form = box.querySelector('.x-form'), check = form.querySelector('button');
+  input.tabIndex = -1; input.style.pointerEvents = 'none'; input.placeholder = 'Tap the letters';
+  const pad = document.createElement('div');
+  pad.className = 'letter-pad';
+  input.after(pad);
+  const draw = () => {
+    input.value = picked.map((t) => t.c).join('');
+    check.disabled = !picked.length;
+    pad.innerHTML = `<div class="lp-tiles">${tiles.map((t, i) => `<button type="button" class="tile lp" data-i="${i}" ${t.used ? 'disabled' : ''}>${t.c}</button>`).join('')}</div>
+      <div class="lp-tools">${spaced ? '<button type="button" class="btn ghost" data-act="space">Space</button>' : ''}<button type="button" class="btn ghost" data-act="del">⌫ Undo</button><button type="button" class="btn ghost" data-act="type">Use keys</button></div>`;
+  };
+  pad.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || box.querySelector('.x-next')) return;
+    if (b.dataset.i != null) { const t = tiles[+b.dataset.i]; t.used = true; picked.push(t); }
+    else if (b.dataset.act === 'space') picked.push({ c: ' ' });
+    else if (b.dataset.act === 'del') { const t = picked.pop(); if (t) t.used = false; }
+    else { pad.remove(); input.tabIndex = 0; input.style.pointerEvents = ''; input.placeholder = 'Type in Hebrew'; check.disabled = false; prepBox(input); input.focus(); return; }
+    draw();
+  });
+  draw();
+}
+function cardGestures(box) {
+  const card = box.querySelector('.x-card');
+  const reveal = box.querySelector('.x-reveal');
+  if (!card || !reveal) return;
+  card.classList.add('tappable');
+  card.addEventListener('click', (e) => { if (!e.target.closest('button') && reveal.isConnected) reveal.click(); });
+  let x0 = null, y0 = 0;
+  const open = () => !reveal.isConnected;
+  box.ontouchstart = (e) => { if (!open() || !card.isConnected || e.target.closest('button')) { x0 = null; return; } x0 = e.changedTouches[0].clientX; y0 = e.changedTouches[0].clientY; };
+  box.ontouchmove = (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) < Math.abs(e.changedTouches[0].clientY - y0)) return;
+    card.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`;
+    card.dataset.side = dx > 60 ? 'good' : dx < -60 ? 'again' : '';
+  };
+  box.ontouchend = () => {
+    if (x0 === null) return;
+    x0 = null;
+    const b = card.dataset.side && box.querySelector(`[data-g=${card.dataset.side}]`);
+    card.style.transform = '';
+    if (b) b.click();
+  };
+  reveal.addEventListener('click', () => {
+    if (TOUCH_SCREEN) box.querySelector('.x-cardbtns').insertAdjacentHTML('beforeend', '<p class="muted small swipe-tip">Or swipe: left for Again, right for Good</p>');
+  });
+}
+
+// ---------- a question on the home screen ----------
+let homeQ = null, homeBusy = false;
+const homeSeen = [];
+function gradeCard(c, ok) {
+  const st = getCardState(c.id);
+  // Choosing from four is easier than recalling, so it only moves a word through the first steps.
+  let bx = st.box, due = st.dueAt;
+  if (!ok) { bx = 0; due = Date.now(); } else if (bx < 2) { bx++; due = Date.now() + INTERVALS[bx] * DAY; }
+  progress[c.id] = { box: bx, dueAt: due };
+  logHistoryEntry(c, ok ? 'good' : 'again');
+  saveProgress(); saveHistory(); updateStats();
+}
+function nextHomeQ() {
+  const usable = cards.filter((c) => c.heb && c.eng && c.eng.length < 40 && hasHebrew(c.heb) && !homeSeen.includes(c.id));
+  if (usable.length < 4) { homeQ = null; return; }
+  const saved = new Set((savedWords || []).map((w) => stripNiqqud(w.heb)));
+  const now = Date.now(), cu = currentUnit();
+  const pools = [
+    usable.filter((c) => progress[c.id] && getCardState(c.id).box < 2 && getCardState(c.id).dueAt <= now),
+    usable.filter((c) => !progress[c.id] && saved.has(stripNiqqud(c.heb))),
+    usable.filter((c) => !progress[c.id] && cu && c.lesson === 'U:' + cu.id),
+    usable.filter((c) => !progress[c.id] && String(c.lesson).startsWith('U:')), // checked booklet words before the old scanned list
+    usable.filter((c) => !progress[c.id]), usable];
+  const c = pick(pools.find((p) => p.length));
+  const others = [];
+  const same = shuffle(usable.filter((x) => x.lesson === c.lesson)), rest = shuffle(usable.slice());
+  for (const x of same.concat(rest)) {
+    if (others.length === 3) break;
+    if ([c, ...others].some((y) => normHe(y.heb) === normHe(x.heb) || y.eng.trim().toLowerCase() === x.eng.trim().toLowerCase())) continue;
+    others.push(x);
+  }
+  homeQ = { c, o: shuffle([c, ...others]) };
+  homeSeen.push(c.id); if (homeSeen.length > 30) homeSeen.shift();
+}
+function drawHomeQ() {
+  const card = el('todayCard');
+  if (!card) return;
+  let box = el('homeQ');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'homeQ'; box.className = 'home-q';
+    card.querySelector('.tc-row').after(box);
+  }
+  if (!homeQ) nextHomeQ();
+  if (!homeQ) { box.remove(); return; }
+  const { c, o } = homeQ;
+  box.innerHTML = `<div class="hq-q">Which one is <b>${escapeHtml(c.eng)}</b>?</div>
+    <div class="hq-opts">${o.map((x, i) => `<button class="hq-opt he" data-i="${i}">${escapeHtml(x.heb)}</button>`).join('')}</div>`;
+  box.querySelectorAll('.hq-opt').forEach((b) => b.onclick = async () => {
+    if (homeBusy) return;
+    homeBusy = true;
+    const x = o[+b.dataset.i], ok = x === c;
+    box.querySelectorAll('.hq-opt').forEach((n) => { n.disabled = true; if (o[+n.dataset.i] === c) n.classList.add('right'); });
+    if (!ok) { b.classList.add('wrong'); box.querySelector('.hq-q').innerHTML = `${bidi(x.heb)} is “${escapeHtml(x.eng)}”`; }
+    gradeCard(c, ok);
+    logActivity('cards', ok);
+    setTimeout(() => { homeBusy = false; homeQ = null; renderTodayCard(); }, ok ? 900 : 2400);
+  });
+}
+const _renderTodayBeforeQ = renderTodayCard;
+renderTodayCard = function () { if (homeBusy && el('homeQ')) return; _renderTodayBeforeQ(); drawHomeQ(); };
+
+// ---------- My words ----------
+function wordRows() {
+  const by = {};
+  history.forEach((h) => { const s = by[h.id] = by[h.id] || { r: 0, w: 0, last: 0, first: h.ts }; if (h.result === 'good') s.r++; else if (h.result === 'again') s.w++; s.last = Math.max(s.last, h.ts); s.first = Math.min(s.first, h.ts); });
+  return cards.map((c) => {
+    const h = by[c.id] || { r: 0, w: 0, last: 0, first: 0 }, x = wordStats[normHe(c.heb)] || { r: 0, w: 0, last: 0 };
+    const st = progress[c.id];
+    const r = h.r + x.r, w = h.w + x.w, box = st ? st.box : 0;
+    const status = st && box >= 5 ? 'mastered' : st || r + w ? 'learning' : 'new';
+    return { c, r, w, box, status, last: Math.max(h.last, x.last || 0), first: h.first, due: st ? st.dueAt : 0, tricky: w >= 2 && box <= 2 };
+  });
+}
+function wordCounts(rows) {
+  const n = { mastered: 0, learning: 0, new: 0, tricky: 0, week: 0 };
+  const wk = Date.now() - 7 * DAY;
+  rows.forEach((x) => { n[x.status]++; if (x.tricky) n.tricky++; if (x.first > wk) n.week++; });
+  return n;
+}
+function ago(ts) { if (!ts) return 'not practised'; const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; }
+function wordsPanelHtml(n) {
+  const t = Math.max(1, n.mastered + n.learning + n.new);
+  return `<div class="wp-top"><h3>My words</h3><span class="wp-open">See all ›</span></div>
+    <div class="wp-bar" aria-hidden="true"><i class="m" style="width:${n.mastered / t * 100}%"></i><i class="l" style="width:${n.learning / t * 100}%"></i></div>
+    <div class="wp-nums"><span><b>${n.mastered}</b> mastered</span><span><b>${n.learning}</b> learning</span><span><b>${n.tricky}</b> tricky</span><span><b>${n.week}</b> started this week</span></div>`;
+}
+function openWords(tab) {
+  const s = el('unitSheet');
+  let rows = wordRows(), n = wordCounts(rows), q = '', max = 40;
+  tab = tab || (n.tricky ? 'tricky' : 'learning');
+  s.innerHTML = `<div class="sheet-inner"><div class="sheet-top"><button class="back-btn" id="mwBack">‹ Back</button></div>
+    <div class="unit-title-en">My words</div><div class="chips" id="mwTabs"></div>
+    <input class="search-in" id="mwFind" type="search" placeholder="Find a word" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <div id="mwList"></div></div>`;
+  s.hidden = false; s.scrollTop = 0;
+  const shown = () => {
+    let l = rows.filter((x) => (tab === 'tricky' ? x.tricky : x.status === tab));
+    if (q) { const h = normHe(q), e = q.trim().toLowerCase(); l = rows.filter((x) => (h && normHe(x.c.heb).includes(h)) || (!h && x.c.eng.toLowerCase().includes(e))); }
+    return l.sort((a, b) => (tab === 'tricky' && !q ? b.w - a.w : b.last - a.last));
+  };
+  const draw = () => {
+    n = wordCounts(rows);
+    el('mwTabs').innerHTML = [['tricky', 'Tricky'], ['learning', 'Learning'], ['mastered', 'Mastered'], ['new', 'New']].map(([k, l]) => `<button class="chip ${k === tab && !q ? 'on' : ''}" data-tab="${k}">${l} ${n[k]}</button>`).join('');
+    el('mwTabs').querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; q = ''; el('mwFind').value = ''; max = 40; draw(); });
+    const l = shown();
+    const empty = { tricky: 'No tricky words. Words you get wrong twice or more show up here.', learning: 'Nothing here yet. Answer a few questions and the words appear.', mastered: 'Words land here once you’ve recalled them over several weeks.', new: 'You’ve started every word.' };
+    el('mwList').innerHTML = (l.length ? `<button class="btn wide" id="mwGo">Practise ${Math.min(12, l.length)} of these</button>` : `<p class="muted">${q ? 'No word matches.' : empty[tab]}</p>`)
+      + l.slice(0, max).map((x) => `<div class="mw-row" data-id="${escapeHtml(String(x.c.id))}"><div class="mw-main"><div class="wl-he">${escapeHtml(x.c.heb)}</div><div class="wl-en">${escapeHtml(x.c.eng)}</div>
+        <div class="mw-meta"><span class="mw-dots" role="img" aria-label="Strength ${Math.min(5, x.box)} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= x.box ? 'on' : ''}"></i>`).join('')}</span>${x.r + x.w ? `${x.r} right, ${x.w} wrong · ` : ''}${ago(x.last)}</div></div>
+        ${speakBtn(x.c.heb)}<button class="mw-know" data-know="${x.status === 'mastered' ? 0 : 1}">${x.status === 'mastered' ? 'Relearn' : 'I know it'}</button></div>`).join('')
+      + (l.length > max ? `<button class="btn ghost wide" id="mwMore">Show more (${l.length - max} left)</button>` : '');
+    if (el('mwGo')) el('mwGo').onclick = () => practiseWords(l.slice(0, 12).map((x) => x.c));
+    if (el('mwMore')) el('mwMore').onclick = () => { max += 80; draw(); };
+    el('mwList').querySelectorAll('.mw-know').forEach((b) => b.onclick = async () => {
+      const c = cards.find((x) => String(x.id) === b.closest('.mw-row').dataset.id);
+      progress[c.id] = b.dataset.know === '1' ? { box: 5, dueAt: Date.now() + INTERVALS[5] * DAY } : { box: 0, dueAt: Date.now() };
+      await saveProgress(); updateStats(); rows = wordRows(); draw();
+      toast(b.dataset.know === '1' ? 'Moved to Mastered' : 'Back to Learning');
+    });
+  };
+  el('mwFind').oninput = (e) => { q = e.target.value; max = 40; draw(); };
+  el('mwBack').onclick = () => { closeSheet(); if (currentView === 'stats') renderStats(); };
+  draw();
+}
+function practiseWords(list) {
+  const items = shuffle(list.slice()).map((c) => ({ t: 'card', card: c, dir: 'eng2heb' }));
+  runItems({ title: 'My words', items, onExit: () => openWords(), onEnd: (r, t) => endScreen('My words', r, t, () => practiseWords(list)) });
+}
+const _renderStatsBeforeWords = renderStats;
+renderStats = function () {
+  _renderStatsBeforeWords();
+  const p = document.createElement('button');
+  p.className = 'panel words-panel'; p.id = 'wordsPanel';
+  p.innerHTML = wordsPanelHtml(wordCounts(wordRows()));
+  p.onclick = () => openWords();
+  el('view-stats').prepend(p);
+};
+(function wireDeckMeta() {
+  const m = document.querySelector('.deck-meta');
+  m.setAttribute('role', 'button'); m.tabIndex = 0; m.setAttribute('aria-label', 'See all my words');
+  m.insertAdjacentHTML('beforeend', '<span class="dm-go">My words ›</span>');
+  m.onclick = () => openWords();
+  m.onkeydown = (e) => { if (e.key === 'Enter') openWords(); };
+})();
+
+// ---------- menu, backup, start ----------
+(function addKeysRow() {
+  if (!TOUCH_SCREEN) return;
+  const row = document.createElement('button');
+  row.className = 'menu-row'; row.id = 'keysToggle';
+  row.innerHTML = '<span>Hebrew keys</span><span class="mr-note" id="keysNote">In the app</span>';
+  (el('voiceToggle') || el('themeToggle')).after(row);
+  row.onclick = () => setKeysMode(keysMode === 'app' ? 'phone' : 'app');
+})();
+const _exportBeforeWords = exportExtra;
+exportExtra = async function () { return { ...(await _exportBeforeWords()), wordStats }; };
+const _importBeforeWords = importExtra;
+importExtra = async function (x) { const ok = await _importBeforeWords(x); if (x && x.wordStats) { wordStats = x.wordStats; await saveJson(WORDSTATS_KEY, wordStats); } return ok; };
+(async function initInteract() {
+  wordStats = await loadJson(WORDSTATS_KEY, {}) || {};
+  const m = await loadJson(KEYS_KEY, null);
+  if (m && TOUCH_SCREEN) { keysMode = m; el('keysNote').textContent = m === 'app' ? 'In the app' : 'Phone keyboard'; }
+  document.querySelectorAll('input[lang=he]').forEach(prepBox);
+})();
