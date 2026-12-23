@@ -274,12 +274,13 @@ renderTodayCard = function () {
   const t = box.querySelector('.tc-text');
   if (t && xp) t.insertAdjacentHTML('beforeend', `<div class="tc-xp">${xp} points today</div>`);
   const go = el('todayGo');
-  go.textContent = todayDone() ? 'Do another round' : 'Full session · 10 min';
+  go.textContent = todayDone() ? 'Another round' : 'Full · 10 min';
   const row = document.createElement('div');
   row.className = 'btn-row2 today-btns';
   go.replaceWith(row);
-  row.innerHTML = `<button class="btn ghost" id="quickGo">Quick · 2 min</button>`;
-  row.appendChild(go);
+  row.innerHTML = `<button class="btn" id="quickGo">Quick · 2 min</button>`;
+  go.classList.add('ghost');
+  row.prepend(go);
   el('quickGo').onclick = startQuick;
 };
 

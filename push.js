@@ -1,5 +1,6 @@
-// Daily study reminder: one gentle notification a day at a time you choose,
-// skipped on days you've already studied. Works when the app is on the Home Screen (iOS 16.4+).
+// Study nudges: up to three notifications a day (late morning, afternoon, evening) that stop as soon
+// as you've practised that day; the last one warns when your streak is about to end.
+// Works when the app is on the Home Screen (iOS 16.4+).
 const PUSH_URL = 'https://waugtmxltrixiddfdkip.supabase.co/functions/v1/push';
 const PUSH_KEY = 'hebrew-reminder-v1'; // { enabled, time, endpoint }
 let reminder = { enabled: false, time: '19:00', endpoint: null };
@@ -45,7 +46,8 @@ function pushSync() {
   const due = cards.filter((c) => progress[c.id] && getCardState(c.id).dueAt <= Date.now()).length;
   const cu = typeof currentUnit === 'function' ? currentUnit() : null;
   const a = activity[dayKey()];
-  pushPost({ action: 'status', endpoint: reminder.endpoint, due, unit: cu ? `${cu.en} (p. ${cu.pages[0]})` : '', studied: a && a.n >= 5 ? dayKey() : null }).catch(() => {});
+  const streak = typeof streakDays === 'function' ? streakDays() : 0;
+  pushPost({ action: 'status', endpoint: reminder.endpoint, due, unit: cu ? `${cu.en} (p. ${cu.pages[0]})` : '', studied: a && a.n >= 1 ? dayKey() : null, streak }).catch(() => {});
 }
 
 function openReminderSheet() {
@@ -53,13 +55,12 @@ function openReminderSheet() {
   const ok = pushSupported() && isStandalone();
   s.innerHTML = `<div class="sheet-inner">
     <div class="sheet-top"><button class="back-btn" id="rmBack">‹ Back</button></div>
-    <h2 style="margin:0 0 6px">Daily reminder</h2>
-    <p class="muted" style="margin:0 0 16px">One notification a day at the time you choose, with what's waiting, for example "18 cards due, about 10 minutes". It's skipped on days you've already studied, and never sent after 11pm.</p>
+    <h2 style="margin:0 0 6px">Reminders</h2>
+    <p class="muted" style="margin:0 0 16px">Up to three nudges a day, around 11:00, 16:30 and 20:30. They stop as soon as you've practised that day, so one quick round means no more for the day. The evening one tells you if your streak is about to end. Nothing after 22:30.</p>
     ${ok ? `<div class="panel">
-      <label class="rm-row"><span>Remind me at</span><input type="time" id="rmTime" value="${reminder.time}"></label>
-      <div class="btn-row2"><button class="btn" id="rmOn">${reminder.enabled ? 'Save time' : 'Turn on reminders'}</button></div>
+      ${reminder.enabled ? '' : `<div class="btn-row2"><button class="btn" id="rmOn">Turn on reminders</button></div>`}
       ${reminder.enabled ? `<div class="btn-row2"><button class="btn ghost" id="rmTest">Send a test now</button><button class="btn ghost" id="rmOff" style="color:var(--again)">Turn off</button></div>` : ''}
-      <p class="muted small" id="rmMsg" style="margin:10px 0 0">${reminder.enabled ? `On, daily at ${reminder.time}.` : ''}</p>
+      <p class="muted small" id="rmMsg" style="margin:10px 0 0">${reminder.enabled ? 'On. Practise once today and they go quiet until tomorrow.' : ''}</p>
     </div>` : `<div class="panel"><p style="margin:0 0 8px"><b>Open the app from your Home Screen first.</b></p>
       <p class="muted" style="margin:0">iPhones only allow notifications for web apps added to the Home Screen. In Safari, tap Share, then Add to Home Screen, open Hebrew from there, and come back to this menu.</p></div>`}
   </div>`;
@@ -69,7 +70,7 @@ function openReminderSheet() {
   const msg = (t) => { el('rmMsg').textContent = t; };
   el('rmOn').onclick = async () => {
     el('rmOn').disabled = true; msg('Setting up…');
-    try { await enableReminder(el('rmTime').value || '19:00'); openReminderSheet(); toast(`Reminder set for ${reminder.time}`); }
+    try { await enableReminder('11:00'); openReminderSheet(); toast('Reminders on'); if (el('reminderNote')) el('reminderNote').textContent = 'On'; }
     catch (e) {
       el('rmOn').disabled = false;
       msg(e.message === 'denied' ? 'Notifications are blocked for this app. Turn them on in Settings > Notifications > Hebrew, then try again.'
@@ -82,7 +83,7 @@ function openReminderSheet() {
     try { const r = await pushPost({ action: 'test', endpoint: reminder.endpoint }); msg(r.ok ? 'Sent. It should appear in a few seconds.' : 'The phone didn’t accept it. Turn reminders off and on again.'); }
     catch (e) { msg("Couldn't send the test. Turn reminders off and on again."); }
   };
-  if (el('rmOff')) el('rmOff').onclick = async () => { await disableReminder(); openReminderSheet(); toast('Reminders off'); };
+  if (el('rmOff')) el('rmOff').onclick = async () => { await disableReminder(); openReminderSheet(); toast('Reminders off'); if (el('reminderNote')) el('reminderNote').textContent = 'Off'; };
 }
 
 (async function initPush() {
@@ -91,10 +92,15 @@ function openReminderSheet() {
   // Menu entry, above Dark mode.
   const row = document.createElement('button');
   row.className = 'menu-row'; row.id = 'reminderRow';
-  row.innerHTML = `<span>Daily reminder</span><span class="mr-note" id="reminderNote">${reminder.enabled ? 'On, at ' + reminder.time : 'Off'}</span>`;
+  row.innerHTML = `<span>Reminders</span><span class="mr-note" id="reminderNote">${reminder.enabled ? 'On' : 'Off'}</span>`;
   el('themeToggle').before(row);
   row.onclick = () => { el('menuOverlay').hidden = true; openReminderSheet(); };
   // Report status when the app opens and whenever you leave it.
   setTimeout(pushSync, 2500);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pushSync(); });
+  if (typeof logActivity === 'function') {
+    const _logBeforePush = logActivity;
+    let synced = '';
+    logActivity = async function (kind, correct) { const r = await _logBeforePush(kind, correct); if (synced !== dayKey()) { synced = dayKey(); pushSync(); } return r; };
+  }
 })();
