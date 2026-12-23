@@ -257,13 +257,16 @@ if (typeof hwSectionDone === 'function') {
 }
 
 // ---------- quick 2-minute session on the Today card ----------
-function startQuick() {
+function startQuick(first) {
+  first = first && first.heb ? first : null; // a card from the widget (or a click event: ignored)
   const { items } = todayItems();
-  const cardsPart = items.filter((x) => x.t === 'card').slice(0, 3);
+  let cardsPart = items.filter((x) => x.t === 'card');
+  if (first) cardsPart = [{ t: 'card', card: first, dir: 'eng2heb' }, ...cardsPart.filter((x) => x.card.id !== first.id)];
+  cardsPart = cardsPart.slice(0, 3);
   const unitPart = items.filter((x) => x.t !== 'card' && x.kind !== 'verbs').slice(0, 2);
   const verbPart = items.filter((x) => x.kind === 'verbs').slice(0, 1);
   const quick = cardsPart.concat(unitPart, verbPart);
-  runItems({ title: 'Quick practice', items: quick, onExit: closeSheet, onEnd: (r, t) => endScreen('Quick practice', r, t, startQuick) });
+  runItems({ title: 'Quick practice', items: quick, onExit: closeSheet, onEnd: (r, t) => endScreen('Quick practice', r, t, () => startQuick()) });
 }
 const _renderTodayCardBase = renderTodayCard;
 renderTodayCard = function () {

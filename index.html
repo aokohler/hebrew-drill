@@ -450,7 +450,7 @@
     <button class="menu-row" id="historyToggle"><span>Study history</span><span class="mr-note">Every card you graded</span></button>
     <button class="menu-row" id="themeToggle"><span id="themeLabel">Dark mode</span><span class="mr-note" id="themeNote">Off</span></button>
     <button class="menu-row danger" id="resetProgress"><span>Reset card progress</span><span class="mr-note">Starts every card from new</span></button>
-    <div class="app-version" id="appVersion">Version 22</div>
+    <div class="app-version" id="appVersion">Version 23</div>
   </div>
 </div>
 <input type="file" accept="application/json,.json" id="packInput" hidden>
@@ -1808,7 +1808,7 @@ const Storage = {
 let progress = {}; // id -> {box, dueAt}
 let history = []; // append-only log: {ts, id, heb, eng, lesson, result}
 const HISTORY_KEY = 'hebrew-vocab-history-v1';
-const HISTORY_CAP = 400;
+const HISTORY_CAP = 4000;
 let historyFilter = 'all';
 
 // --- Word data model ---
@@ -3125,6 +3125,7 @@ el('savedList').addEventListener('click', async (e) => {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1') && !window.storage) {
   const hadVersion = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    if (!reg) return;
     const look = () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); };
     document.addEventListener('visibilitychange', look); // iPhones keep the app frozen, so check on every return
     window.addEventListener('pageshow', look);
@@ -3169,5 +3170,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 <script src="voice.js"></script>
 <script src="interact.js"></script>
 <script src="push.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
