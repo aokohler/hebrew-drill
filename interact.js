@@ -370,20 +370,19 @@ function openWidgetSheet() {
   const s = el('unitSheet');
   s.innerHTML = `<div class="sheet-inner"><div class="sheet-top"><button class="back-btn" id="wgBack">‹ Back</button></div>
     <h2 style="margin:0 0 6px">Word widget</h2>
-    <p class="muted" style="margin:0 0 14px">A new word every hour on your Home Screen or Lock Screen, in English only. Say the Hebrew yourself, then tap: the app opens on that same word so you can check.</p>
+    <p class="muted" style="margin:0 0 14px">A new word every hour on your Home Screen or Lock Screen, in English only. Say the Hebrew yourself, then tap: it opens Quick practice in Safari, starting with that word.</p>
     <div class="panel"><ol class="wg-steps">
       <li>Install the free app <b>Scriptable</b>.<br><a href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Open in the App Store</a></li>
-      <li>Make the shortcut that opens this app. In Apple’s <b>Shortcuts</b> app tap <b>+</b>, add the action <b>Open App</b>, tap <b>App</b> and choose this app (<b>Hebrew Drill</b>, unless you renamed the icon). Name the shortcut exactly <b>Hebrew</b> and tap <b>Done</b>.</li>
       <li>Copy the widget.<button class="btn wide" id="wgCopy" disabled>Loading…</button></li>
       <li>In Scriptable, tap <b>+</b>, paste, then tap <b>Done</b>. Already have an older version? Open it, select all and paste over it instead.</li>
       <li>On your Home Screen, press and hold an empty spot, tap <b>+</b> (or <b>Edit</b>, then <b>Add Widget</b>), choose <b>Scriptable</b> and add the small one.</li>
       <li>Press and hold the new widget, tap <b>Edit Widget</b>, and under <b>Script</b> choose the one you pasted.</li></ol></div>
-    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. If tapping the widget says the shortcut can’t be found, check that it’s named exactly Hebrew.</p></div>`;
+    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. What you do in Safari shows up in this app through Backup and sync. The copied text contains your study key, so don’t share it.</p></div>`;
   s.hidden = false; s.scrollTop = 0;
   el('wgBack').onclick = closeSheet;
   const b = el('wgCopy');
   // Loaded before the tap: iPhones only allow copying directly inside a tap.
-  fetch('widget-script.txt').then((r) => { if (!r.ok) throw 0; return r.text(); }).then((t) => { widgetCode = t; b.disabled = false; b.textContent = 'Copy the widget'; }).catch(() => { b.textContent = 'No connection. Go back and try again'; });
+  fetch('widget-script.txt').then((r) => { if (!r.ok) throw 0; return r.text(); }).then(async (t) => { const k = await loadJson(STUDY_KEY_KEY, ''); widgetCode = /^[a-z0-9-]+$/.test(k || '') ? t.replace('const APP_KEY = ""', `const APP_KEY = "${k}"`) : t; b.disabled = false; b.textContent = 'Copy the widget'; }).catch(() => { b.textContent = 'No connection. Go back and try again'; });
   b.onclick = async () => { try { await navigator.clipboard.writeText(widgetCode); b.textContent = 'Copied'; toast('Copied. Now paste it in Scriptable'); } catch (e) { toast('Copying was blocked. Try again'); } };
 }
 (function addWidgetRow() {

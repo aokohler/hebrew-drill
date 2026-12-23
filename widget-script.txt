@@ -1,7 +1,8 @@
 // Hebrew word widget for the Scriptable app.
-// A new word every hour, in English only: say the Hebrew yourself, then tap to check it in the app.
+// A new word every hour, in English only: say the Hebrew yourself, then tap to practise it.
 const WORDS_URL = "https://aokohler.github.io/hebrew-drill/widget-words.json"
-const SHORTCUT = "Hebrew" // the shortcut that opens the app from your Home Screen (Open App > Hebrew Drill)
+const APP_URL = "https://aokohler.github.io/hebrew-drill/"
+const APP_KEY = "" // filled in by the Copy button, so the app opens unlocked. Keep it to yourself.
 const fm = FileManager.local()
 const cache = fm.joinPath(fm.documentsDirectory(), "hebrew-widget-words.json")
 
@@ -22,12 +23,12 @@ function wordOfHour(words) {
   while (words.length % step === 0) step += 2
   return words[(h * step) % words.length]
 }
-const openUrl = "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT)
+const practiceUrl = (word) => APP_URL + "?practice=" + encodeURIComponent(word[0]) + (APP_KEY ? "#key=" + APP_KEY : "")
 function buildWidget(word) {
   const en = word[1]
   const fam = config.widgetFamily || "small"
   const w = new ListWidget()
-  w.url = openUrl
+  w.url = practiceUrl(word)
   const next = new Date()
   next.setHours(next.getHours() + 1, 0, 5, 0)
   w.refreshAfterDate = next
@@ -48,11 +49,11 @@ function buildWidget(word) {
   w.addSpacer()
   add(en, Font.boldSystemFont(fam === "small" ? 24 : 32), 1, 3)
   w.addSpacer()
-  add("Tap to check", Font.systemFont(13), 0.8, 1)
+  add("Tap to practise", Font.systemFont(13), 0.8, 1)
   return w
 }
 const words = await loadWords()
 const word = wordOfHour(words)
 if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(buildWidget(word))
-else Safari.open(openUrl)
+else Safari.open(practiceUrl(word))
 Script.complete()
