@@ -67,6 +67,7 @@ function openHwSection(set, sec, at) {
   const draw = () => {
     const item = items[i];
     const rec = hwRec(set, sec)[i];
+    if (sec.kind === 'choice' || sec.kind === 'write') return drawFree(item, rec);
     const slots = hwSlots(sec, item);
     let body;
     if (sec.kind === 'table') {
@@ -138,7 +139,77 @@ function openHwSection(set, sec, at) {
       if (!replay) revealIntoView(fb, '#hwNext');
     }
   };
+  // Tap a word, or write freely and compare with a model answer.
+  function drawFree(item, rec) {
+    const ans = item.parts.find((p) => typeof p !== 'string').a;
+    const full = item.parts.map((p) => typeof p === 'string' ? p : p.a[0]).join('');
+    const gapLine = item.parts.map((p) => typeof p === 'string' ? escapeHtml(p) : '<span class="hw-blank">____</span>').join('');
+    s.innerHTML = `<div class="sheet-inner">
+      <div class="sheet-top"><button class="back-btn" id="hwsBack">‹ Homework</button><span class="muted small" style="margin-left:auto">p. ${sec.page} · ${i + 1} of ${items.length}</span></div>
+      <div class="q-progress"><div style="width:${Math.round(i / items.length * 100)}%"></div></div>
+      <div class="panel x-box"><div class="x-kind">${escapeHtml(sec.title)}</div>
+        ${i === 0 ? `<p class="muted small hw-note">${bidi(sec.note)}</p>` : ''}
+        ${sec.text ? `<details class="hw-text" ${i === 0 ? 'open' : ''}><summary>${escapeHtml(sec.textTitle)}</summary><div class="he">${sec.text.split('\n').map((l) => `<p>${escapeHtml(l)}</p>`).join('')}</div></details>` : ''}
+        ${sec.kind === 'choice' ? `<div class="hw-line he">${gapLine}</div><div class="hq-opts">${item.options.map((o, k) => `<button class="hq-opt he" data-k="${k}">${escapeHtml(o)}</button>`).join('')}</div>`
+          : `<div class="hw-prompt ${item.he ? 'he' : ''}">${escapeHtml(item.prompt)}</div>
+            <form class="hw-form" autocomplete="off"><textarea class="q-input hw-free" rows="2" lang="he" dir="rtl" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Write in Hebrew">${escapeHtml(rec ? rec.v[0] || '' : '')}</textarea>
+            <button class="btn wide" style="margin-top:12px">Check</button></form>`}
+        <div class="x-fb"></div></div></div>`;
+    s.hidden = false; s.scrollTop = 0;
+    el('hwsBack').onclick = () => openHomework(set.id);
+    const save = (v, ok) => {
+      const prev = hwRec(set, sec)[i];
+      hwRec(set, sec)[i] = { v: [v], ok, first: prev ? prev.first : ok };
+      hwSave(); logActivity('homework', ok);
+    };
+    const next = () => { if (i + 1 < items.length) { i++; draw(); } else hwSectionDone(set, sec, set.sections[set.sections.indexOf(sec) + 1]); };
+    const feedback = (state, replay) => { // 'ok' | 'no' | 'compare'
+      const fb = s.querySelector('.x-fb');
+      const title = state === 'ok' ? 'Correct' : state === 'no' ? (sec.kind === 'choice' ? 'Not that one' : 'To fix') : 'Compare with this';
+      fb.innerHTML = `<div class="feedback ${state === 'compare' ? 'cmp' : state}"><div class="fb-title">${title}</div>
+        <div class="fb-ans he">${escapeHtml(full)} ${speakBtn(full)}</div>${item.en ? `<div class="muted">${escapeHtml(item.en)}</div>` : ''}
+        ${item.tip ? `<p class="small" style="margin:8px 0 0">${bidi(item.tip)}</p>` : ''}</div>
+        <div class="btn-row2" style="margin-top:12px">${state === 'compare' ? '<button class="btn ghost" id="hwBad">I made a mistake</button><button class="btn" id="hwFine">Mine is right too</button>'
+          : `<button class="btn" id="hwNext">${i + 1 < items.length ? 'Next' : 'Finish page'}</button>`}</div>`;
+      if (el('hwNext')) el('hwNext').onclick = next;
+      if (el('hwFine')) el('hwFine').onclick = () => { save(s.querySelector('.hw-free').value.trim(), true); next(); };
+      if (el('hwBad')) el('hwBad').onclick = () => { save(s.querySelector('.hw-free').value.trim(), false); next(); };
+      if (!replay) revealIntoView(fb, state === 'compare' ? '#hwFine' : '#hwNext');
+    };
+    if (sec.kind === 'choice') {
+      const btns = [...s.querySelectorAll('.hq-opt')];
+      const pickOne = (k, replay) => {
+        const v = item.options[k], ok = v === ans[0];
+        btns.forEach((b, j) => { b.disabled = true; if (item.options[j] === ans[0]) b.classList.add('right'); });
+        if (!ok && k >= 0) btns[k].classList.add('wrong');
+        s.querySelector('.hw-blank').textContent = ans[0];
+        if (!replay) save(v, ok);
+        feedback(ok ? 'ok' : 'no', replay);
+      };
+      btns.forEach((b, k) => b.onclick = () => pickOne(k));
+      if (rec) pickOne(item.options.indexOf(rec.v[0]), true);
+      return;
+    }
+    const box = s.querySelector('.hw-free');
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); box.form.requestSubmit(); } });
+    s.querySelector('.hw-form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = box.value.trim();
+      if (!v) { box.focus(); toast('Write your answer first'); return; }
+      // Digits count too: "3500 שקל" is not the same as "שקל".
+      const plain = (x) => normHe(x) + '|' + (x.match(/\d+/g) || []).join(' ');
+      if (ans.some((a) => plain(a) === plain(v))) { save(v, true); feedback('ok'); } else feedback('compare');
+    };
+    if (rec) feedback(rec.ok ? 'ok' : 'no', true); else if (!sec.text || i) setTimeout(() => box.focus({ preventScroll: true }), 80);
+  }
   draw();
+}
+
+// What goes in the book: your own wording where you wrote freely and it was right, otherwise the model answer.
+function hwBookLine(set, sec, item, i) {
+  if (sec.kind !== 'write') return item.parts.map((p) => typeof p === 'string' ? p : p.a[0]).join('');
+  const r = ((hwState[set.id] || {})[sec.id] || {})[i];
+  return r && r.ok && r.v[0] ? r.v[0] : item.parts[0].a[0];
 }
 
 function hwSectionDone(set, sec, nextSec) {
@@ -169,7 +240,7 @@ function hwAnswerText(set) {
     out.push(`עמוד ${sec.page}: ${sec.he}`);
     hwItems(sec).forEach((item, i) => {
       if (sec.kind === 'table') out.push(`${i + 1}. ${HW_P.map(([k]) => k === 'inf' ? item.inf : item.forms[k]).join(', ')}`);
-      else out.push(`${i + 1}. ${item.parts.map((p) => typeof p === 'string' ? p : p.a[0]).join('')}`);
+      else out.push(`${i + 1}. ${hwBookLine(set, sec, item, i)}`);
     });
     out.push('');
   });
@@ -188,7 +259,7 @@ function hwSummary(set) {
         const mark = !r[i] ? '<span class="hw-mark todo" title="Not done">·</span>' : r[i].first ? '<span class="hw-mark ok">✓</span>' : '<span class="hw-mark no">✗</span>';
         if (sec.kind === 'table') return `<div class="hw-ans-row">${mark}<div class="hw-ans-text"><div class="muted small">${escapeHtml(item.en)}</div>
           <div class="hw-ans-table he">${HW_P.map(([k, l]) => `<span><em>${l}</em> ${escapeHtml(k === 'inf' ? item.inf : item.forms[k])}</span>`).join('')}</div></div></div>`;
-        const full = item.parts.map((p) => typeof p === 'string' ? escapeHtml(p) : `<b>${escapeHtml(p.a[0])}</b>`).join('');
+        const full = sec.kind === 'write' ? escapeHtml(hwBookLine(set, sec, item, i)) : item.parts.map((p) => typeof p === 'string' ? escapeHtml(p) : `<b>${escapeHtml(p.a[0])}</b>`).join('');
         return `<div class="hw-ans-row">${mark}<div class="hw-ans-text he">${i + 1}. ${full}</div></div>`;
       }).join('');
       return `<div class="panel"><div class="label">p. ${sec.page} · ${escapeHtml(sec.title)}</div>${rows}</div>`;

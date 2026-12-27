@@ -467,3 +467,8 @@ body.keys-on:has(#unitSheet[hidden]) { padding-bottom: 270px; }
 .fc-text { display: flex; flex-direction: column; min-width: 0; } .fc-text small { color: var(--muted); font-size: 14px; } .fc-text b { font-size: 17px; }
 .fc-change { color: var(--accent); font-weight: 600; font-size: 15px; } .fc-row { border-top: 1px solid var(--border); } .fc-row:first-child { border-top: none; }
 .fc-n { color: var(--muted); font-size: 14px; white-space: nowrap; } .fc-row.on b, .fc-row.on .fc-n { color: var(--accent); }
+.hw-prompt { font-size: 20px; font-weight: 600; margin: 6px 0 12px; } .hw-prompt.he { font-family: var(--serif); font-size: 23px; }
+textarea.hw-free { width: 100%; box-sizing: border-box; font-size: 20px; line-height: 1.5; min-height: 84px; resize: none; }
+.hw-blank { color: var(--accent); font-weight: 700; }
+.hw-text { margin: 4px 0 14px; padding: 10px 14px; background: var(--accent-soft); border-radius: 12px; } .hw-text summary { cursor: pointer; font-weight: 700; min-height: 32px; } .hw-text p { margin: 4px 0; font-size: 17px; line-height: 1.5; } .hw-text p:first-child { font-weight: 700; }
+.feedback.cmp { border-color: var(--accent); background: var(--accent-soft); }

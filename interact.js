@@ -10,7 +10,7 @@ let wordStats = {};
 
 // ---------- Hebrew keys ----------
 const HEB_ROWS = ['קראטוןםפ', 'שדגכעיחלךף', 'זסבהנמצתץ'];
-const isHebBox = (n) => !!(n && n.matches && n.matches('input[lang=he]'));
+const isHebBox = (n) => !!(n && n.matches && n.matches(':is(input, textarea)[lang=he]'));
 let keyTarget = null;
 const keyPanel = document.createElement('div');
 keyPanel.className = 'heb-keys'; keyPanel.id = 'hebKeys'; keyPanel.hidden = true;
@@ -32,7 +32,7 @@ function showKeys(n) {
 // The box must be marked before it gets focus, or the phone opens its own keyboard.
 new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   if (n.nodeType !== 1) return;
-  if (isHebBox(n)) prepBox(n); else n.querySelectorAll('input[lang=he]').forEach(prepBox);
+  if (isHebBox(n)) prepBox(n); else n.querySelectorAll(':is(input, textarea)[lang=he]').forEach(prepBox);
 }))).observe(document.body, { childList: true, subtree: true });
 document.addEventListener('focusin', (e) => {
   if (keysMode === 'app' && isHebBox(e.target)) { prepBox(e.target); showKeys(e.target); }
@@ -53,12 +53,13 @@ keyPanel.addEventListener('click', (e) => {
     return;
   }
   n.value = k === 'del' ? [...n.value].slice(0, -1).join('') : n.value + k;
+  n.scrollTop = n.scrollHeight;
   n.dispatchEvent(new Event('input', { bubbles: true }));
 });
 async function setKeysMode(m) {
   keysMode = m;
   hideKeys();
-  document.querySelectorAll('input[lang=he]').forEach(prepBox);
+  document.querySelectorAll(':is(input, textarea)[lang=he]').forEach(prepBox);
   if (el('keysNote')) el('keysNote').textContent = m === 'app' ? 'In the app' : 'Phone keyboard';
   await saveJson(KEYS_KEY, m);
 }
@@ -408,7 +409,7 @@ importExtra = async function (x) { const ok = await _importBeforeWords(x); if (x
   wordStats = await loadJson(WORDSTATS_KEY, {}) || {};
   const m = await loadJson(KEYS_KEY, null);
   if (m && TOUCH_SCREEN) { keysMode = m; el('keysNote').textContent = m === 'app' ? 'In the app' : 'Phone keyboard'; }
-  document.querySelectorAll('input[lang=he]').forEach(prepBox);
+  document.querySelectorAll(':is(input, textarea)[lang=he]').forEach(prepBox);
 })();
 
 // ---------- widget (through the free Scriptable app, for iPhones that can't run Claude widgets) ----------
