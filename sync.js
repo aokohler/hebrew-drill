@@ -1,4 +1,4 @@
-// Backup and sync. Everything you've done is encrypted here with your study key, then stored in your own
+// Backup and sync. Everything you've done is encrypted here with your backup code, then stored in your own
 // Supabase project; the server never sees the key or the contents. Phone and laptop merge into one copy.
 const SYNC_URL = 'https://waugtmxltrixiddfdkip.supabase.co/functions/v1/sync';
 const SYNC_META = 'hebrew-sync-v1'; // { base, at, pending }: what this device last agreed with the server
@@ -71,8 +71,8 @@ const saveMeta = () => { try { localStorage.setItem(SYNC_META, JSON.stringify(sy
 
 // ---------- encryption ----------
 let syncKeys = null;
-async function getSyncKeys() {
-  const k = readLocal(STUDY_KEY_KEY);
+async function getSyncKeys(typed) {
+  const k = typed || readLocal(STUDY_KEY_KEY);
   if (!k || !crypto.subtle) return null;
   if (syncKeys && syncKeys.k === k) return syncKeys;
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(k).trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']);
@@ -152,7 +152,7 @@ setInterval(() => { if (syncWaiting && !inUse()) syncNow(); }, 1500);
 
 // ---------- screen ----------
 function syncAgo() {
-  if (!readLocal(STUDY_KEY_KEY)) return 'Needs your study key';
+  if (!readLocal(STUDY_KEY_KEY)) return 'Needs your backup code';
   if (syncErr && syncErr !== 'offline') return 'Not backed up';
   if (!syncMeta.at) return 'Not backed up yet';
   const m = Math.round((Date.now() - syncMeta.at) / 60000);
@@ -163,15 +163,29 @@ async function openSyncSheet() {
   const s = el('unitSheet');
   s.innerHTML = `<div class="sheet-inner" id="syncSheet"><div class="sheet-top"><button class="back-btn" id="syBack">‹ Back</button></div>
     <h2 style="margin:0 0 6px">Backup and sync</h2>
-    <p class="muted" style="margin:0 0 14px">Your progress, words, streak and homework answers save by themselves, encrypted with your study key. Open the app with the same key on your laptop and it picks up where you left off.</p>
-    <div class="panel"><p id="syncLine" style="margin:0 0 12px;font-weight:600"></p><button class="btn wide" id="syNow">Back up now</button></div>
-    <div class="panel"><h3 style="margin-top:0">Go back to an earlier day</h3><div id="syDays" class="muted">Loading…</div></div></div>`;
+    <p class="muted" style="margin:0 0 14px">Your progress, words, streak and homework answers save by themselves, encrypted with your backup code. Use the same code on your laptop and it picks up where you left off.</p>
+    ${readLocal(STUDY_KEY_KEY) ? '' : `<form class="panel" id="syCodeForm" autocomplete="off"><label for="syCode" style="font-weight:600">Your backup code</label>
+      <input class="search-in" id="syCode" placeholder="abcd-efgh-jkmn" autocapitalize="off" autocorrect="off" spellcheck="false" style="direction:ltr;font-size:18px;margin:8px 0">
+      <button class="btn wide" id="syCodeBtn">Turn on backup</button><p class="muted small" id="syCodeMsg" style="margin:10px 0 0"></p></form>`}
+    <div class="panel" ${readLocal(STUDY_KEY_KEY) ? '' : 'hidden'}><p id="syncLine" style="margin:0 0 12px;font-weight:600"></p><button class="btn wide" id="syNow">Back up now</button></div>
+    <div class="panel" ${readLocal(STUDY_KEY_KEY) ? '' : 'hidden'}><h3 style="margin-top:0">Go back to an earlier day</h3><div id="syDays" class="muted">Loading…</div></div></div>`;
   s.hidden = false; s.scrollTop = 0; drawSync();
   el('syBack').onclick = closeSheet;
+  if (el('syCodeForm')) el('syCodeForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const k = el('syCode').value.trim().toLowerCase(), msg = el('syCodeMsg');
+    if (!/^[a-z0-9-]+$/.test(k)) { msg.textContent = 'Type the code with its dashes.'; return; }
+    el('syCodeBtn').disabled = true; msg.textContent = 'Checking…';
+    try {
+      const got = await syncPost({ action: 'get', id: (await getSyncKeys(k)).id });
+      if (got.rev === undefined) throw new Error('unknown');
+      await saveJson(STUDY_KEY_KEY, k); carryKeyToHomeScreen(k); openSyncSheet(); syncNow();
+    } catch (err) { if (el('syCodeBtn')) { el('syCodeBtn').disabled = false; msg.textContent = navigator.onLine === false ? 'You’re offline. Try again when you’re back.' : 'That code didn’t work. Check it and try again.'; } }
+  };
   el('syNow').onclick = async () => { el('syNow').disabled = true; const ok = await syncNow(); if (el('syNow')) el('syNow').disabled = false; toast(ok ? 'Backed up' : 'Couldn’t back up. Check your connection'); };
   try {
     const keys = await getSyncKeys();
-    if (!keys) { el('syDays').textContent = 'Unlock the booklet with your study key first.'; return; }
+    if (!keys) return;
     const { days } = await syncPost({ action: 'days', id: keys.id });
     if (!el('syDays')) return;
     el('syDays').innerHTML = days.length ? days.map((d) => `<div class="sy-day"><span>${new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, start of day</span><button class="btn ghost" data-day="${d}">Restore</button></div>`).join('') : 'From tomorrow you’ll see one copy per day here, kept for 30 days.';
@@ -224,7 +238,7 @@ const GO_KEY = 'hebrew-go';
   cover.className = 'go-cover'; cover.innerHTML = '<div class="go-he he">עברית</div><p>Getting your words…</p>';
   document.body.appendChild(cover);
   const t0 = Date.now();
-  const ready = () => cards.length > 0 && (pack || !readLocal(STUDY_KEY_KEY) && !/key=/.test(location.hash) || Date.now() - t0 > 9000);
+  const ready = () => cards.length > 0 && (pack || Date.now() - t0 > 9000);
   const wait = setInterval(async () => {
     if (!ready()) return;
     clearInterval(wait);

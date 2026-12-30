@@ -425,7 +425,7 @@ function openWidgetSheet() {
       <li>In Scriptable, tap <b>+</b>, paste, then tap <b>Done</b>. Already have an older version? Open it, select all and paste over it instead.</li>
       <li>On your Home Screen, press and hold an empty spot, tap <b>+</b> (or <b>Edit</b>, then <b>Add Widget</b>), choose <b>Scriptable</b> and add the small one.</li>
       <li>Press and hold the new widget, tap <b>Edit Widget</b>, and under <b>Script</b> choose the one you pasted.</li></ol></div>
-    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. What you do in Safari shows up in this app through Backup and sync. The copied text contains your study key, so don’t share it.</p></div>`;
+    <p class="muted small">Lock Screen (iOS 16 or later): press and hold the Lock Screen, tap Customise, tap the area under the clock and pick Scriptable. What you do in Safari shows up in this app through Backup and sync. The copied text contains your backup code, so don’t share it.</p></div>`;
   s.hidden = false; s.scrollTop = 0;
   el('wgBack').onclick = closeSheet;
   const b = el('wgCopy');

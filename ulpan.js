@@ -13,7 +13,7 @@ const GOAL_KEY = 'hebrew-daily-goal-v1';
 const LOOKUP_CACHE_KEY = 'hebrew-lookup-cache-v1';
 const MY_VERBS_KEY = 'hebrew-my-verbs-v1';
 const STUDY_KEY_KEY = 'hebrew-study-key-v1';
-let encPack = null; // the booklet, encrypted, as shipped with the app
+let packFailed = false; // the booklet couldn't be fetched and there's no copy on this device yet
 let myVerbs = []; // verbs added from Pealim, same shape as VERBS plus {custom: true, url}
 
 let pack = null;
@@ -200,30 +200,9 @@ async function loadPackData(data) {
   toast(`Loaded ${data.title}: ${data.units.length} units`);
   return true;
 }
-// ---------- the built-in (encrypted) booklet ----------
+// ---------- the built-in booklet ----------
 const fromB64 = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
-async function decryptPack(enc, studyKey) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(studyKey.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
-  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: fromB64(enc.kdf.salt), iterations: enc.kdf.iterations, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(enc.cipher.iv) }, key, fromB64(enc.data));
-  return JSON.parse(new TextDecoder().decode(plain));
-}
-// Unlocks the booklet with the study key and keeps it (and the key, for later booklet updates) on this phone.
-async function unlockPack(studyKey, quiet) {
-  if (!encPack) return false;
-  let data;
-  try { data = await decryptPack(encPack, studyKey); } catch (e) { return false; }
-  if (!(await verifiedSave(PACK_KEY, JSON.stringify(data)))) { if (!quiet) toast('⚠️ Could not save the booklet on this phone. Try again.'); return false; }
-  await saveJson(STUDY_KEY_KEY, studyKey.trim().toLowerCase());
-  carryKeyToHomeScreen(studyKey);
-  pack = data;
-  applyPack();
-  if (!quiet) toast(`Unlocked ${data.title}`);
-  return true;
-}
-// Keeps the key in this page's address and in the web-app manifest's start address, so that
-// "Add to Home Screen" saves an icon that opens the app already unlocked (iPhones give Home Screen
+// "Add to Home Screen" saves an icon that already has your backup code (iPhones give Home Screen
 // apps their own storage, separate from Safari's).
 async function carryKeyToHomeScreen(key) {
   const k = String(key).trim().toLowerCase();
@@ -239,19 +218,26 @@ async function carryKeyToHomeScreen(key) {
     if (link) link.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
   } catch (e) { /* offline: the address still carries the key */ }
 }
+// The booklet is published with the ulpan's permission, so it loads by itself: no code.
+// A code in the link (…/#key=xxxx-xxxx-xxxx) only turns on your private backup and sync.
 async function loadBuiltInPack() {
-  try {
-    const res = await fetch('ulpan-pack.enc.json', { cache: 'no-cache' });
-    if (!res.ok) return;
-    encPack = await res.json();
-  } catch (e) { return; }
-  // A key in the link (…/#key=xxxx-xxxx-xxxx) unlocks it; the part after # is never sent to the server.
   const m = location.hash.match(/key=([a-z0-9-]+)/i);
-  const savedKey = m ? m[1] : await loadJson(STUDY_KEY_KEY, null);
-  if (savedKey) carryKeyToHomeScreen(savedKey);
-  const outdated = !pack || pack.id !== encPack.id || (pack.version || 0) < (encPack.version || 0) || (pack.made || '') < (encPack.made || '');
-  if (savedKey && outdated) await unlockPack(savedKey, !m);
+  // A code already on this device wins, so nobody's link can point your backup somewhere else.
+  let code = await loadJson(STUDY_KEY_KEY, null);
+  if (!code && m) { code = m[1].toLowerCase(); await saveJson(STUDY_KEY_KEY, code); }
+  if (code) carryKeyToHomeScreen(code);
+  try {
+    const res = await fetch('ulpan-pack.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (!pack || pack.id !== data.id || (pack.version || 0) < (data.version || 0) || (pack.made || '') < (data.made || '')) {
+      pack = data;
+      applyPack();
+      await verifiedSave(PACK_KEY, JSON.stringify(data)); // kept for when there's no signal
+    }
+  } catch (e) { packFailed = !pack; }
   if (currentView === 'ulpan') renderUlpan();
+  if (currentView === 'cards' && typeof renderTodayCard === 'function') renderTodayCard();
 }
 
 el('packInput').addEventListener('change', async (e) => {
@@ -265,23 +251,10 @@ let ulpanTab = 'grammar';
 function renderUlpan() {
   const v = el('view-ulpan');
   if (!pack) {
-    v.innerHTML = encPack ? `<div class="panel">
-      <h3>Unlock your booklet</h3>
-      <p class="muted">Your ulpan booklet is built into the app, locked so that only you can read it. Enter your study key once; this phone remembers it.</p>
-      <form id="unlockForm" autocomplete="off"><input class="search-in" id="unlockKey" placeholder="Study key, e.g. abcd-efgh-jkmn" autocapitalize="off" autocorrect="off" spellcheck="false" style="direction:ltr;font-size:18px">
-      <button class="btn wide" id="unlockBtn">Unlock booklet</button></form>
-      <p class="muted small" id="unlockMsg" style="margin:10px 0 0"></p>
-    </div>` : `<div class="panel"><h3>Your ulpan course</h3>
-      <p class="muted">Couldn't load the booklet. Check your connection and open this tab again.</p></div>`;
-    if (el('unlockForm')) el('unlockForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const k = el('unlockKey').value;
-      if (!k.trim()) return;
-      el('unlockBtn').disabled = true; el('unlockMsg').textContent = 'Unlocking…';
-      const ok = await unlockPack(k);
-      if (ok) renderUlpan();
-      else { el('unlockBtn').disabled = false; el('unlockMsg').textContent = "That key didn't unlock the booklet. Check it and try again."; }
-    };
+    v.innerHTML = `<div class="panel"><h3>Your ulpan course</h3>
+      <p class="muted">${packFailed ? "Couldn't load the booklet. Check your connection and try again." : 'Loading the booklet…'}</p>
+      ${packFailed ? '<button class="btn wide" id="packRetry">Try again</button>' : ''}</div>`;
+    if (el('packRetry')) el('packRetry').onclick = () => { packFailed = false; renderUlpan(); loadBuiltInPack(); };
     return;
   }
   const units = pack.units.filter((u) => u.kind === ulpanTab);

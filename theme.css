@@ -472,3 +472,5 @@ textarea.hw-free { width: 100%; box-sizing: border-box; font-size: 20px; line-he
 .hw-blank { color: var(--accent); font-weight: 700; }
 .hw-text { margin: 4px 0 14px; padding: 10px 14px; background: var(--accent-soft); border-radius: 12px; } .hw-text summary { cursor: pointer; font-weight: 700; min-height: 32px; } .hw-text p { margin: 4px 0; font-size: 17px; line-height: 1.5; } .hw-text p:first-child { font-weight: 700; }
 .feedback.cmp { border-color: var(--accent); background: var(--accent-soft); }
+
+.hw-bank { margin: 0 0 12px; padding: 10px 14px; background: var(--accent-soft); border-radius: 12px; font-size: 18px; font-weight: 600; text-align: center; }

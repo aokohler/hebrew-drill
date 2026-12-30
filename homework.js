@@ -1,5 +1,5 @@
 // Homework: page-by-page exercises from the booklet, set by the ulpan.
-// The exercises live inside the locked booklet file (pack.homework), so they only appear once it is unlocked.
+// The exercises live inside the booklet file (pack.homework).
 const HW_KEY = 'hebrew-homework-v1';
 let hwState = {};
 const HW_P = [['ani', 'אני'], ['ata', 'אתה'], ['at', 'את'], ['hu', 'הוא'], ['hi', 'היא'], ['anachnu', 'אנחנו'], ['atem', 'אתם'], ['aten', 'אתן'], ['hem', 'הם/הן'], ['inf', 'שם הפועל']];
@@ -91,6 +91,7 @@ function openHwSection(set, sec, at) {
         <div class="x-kind">${escapeHtml(sec.title)}</div>
         ${i === 0 ? `<p class="muted small hw-note">${bidi(sec.note)}</p>` : ''}
         ${sec.kind === 'table' && sec.example ? `<details class="hw-example"><summary class="muted small">Example: ${escapeHtml(sec.example.inf)}</summary><div class="he small">${HW_P.slice(0, 9).map(([k, l]) => `${l} ${escapeHtml(sec.example.forms[k])}`).join(' · ')}</div></details>` : ''}
+        ${sec.bank ? `<div class="hw-bank he">${escapeHtml(sec.bank)}</div>` : ''}
         <form class="hw-form" autocomplete="off">${body}<button class="btn wide hw-check" style="margin-top:14px">Check</button></form>
         <div class="x-fb"></div>
       </div></div>`;

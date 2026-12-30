@@ -2,7 +2,7 @@
 // A new word every hour, in English only: say the Hebrew yourself, then tap to practise it.
 const WORDS_URL = "https://aokohler.github.io/hebrew-drill/widget-words.json"
 const APP_URL = "https://aokohler.github.io/hebrew-drill/"
-const APP_KEY = "" // filled in by the Copy button, so the app opens unlocked. Keep it to yourself.
+const APP_KEY = "" // filled in by the Copy button, so your backup works there too. Keep it to yourself.
 const fm = FileManager.local()
 const cache = fm.joinPath(fm.documentsDirectory(), "hebrew-widget-words.json")
 
